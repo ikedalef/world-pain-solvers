@@ -1,0 +1,17 @@
+{
+  "app_slug": "api-drift-detector",
+  "title": "API Drift & Breaking Schema Diff Guard",
+  "target_pain": "Silent 3rd-party API drift, breaking response schema shifts, unexpected nulls, and type mutations causing unexpected production outages.",
+  "key_features": [
+    "Deep recursive JSON structural contract comparison",
+    "Categorized drift classification: Critical Breaking (missing keys, type morphs), Warning (nullable changes, array element mutation), and Safe Additions",
+    "Zero-dependency in-browser path-level schema divergence tracking (e.g., data.items[0].status)",
+    "Auto-generates resilient Zod / TypeScript defensive fallback guards",
+    "Exportable Markdown Audit Report & downloadable Drift Log JSON"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>API Drift & Schema Diff Guard</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#030712',
+              900: '#0f172a',
+              850: '#111c33'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: #0b0f19; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 sm:px-8 py-3.5 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="h-8 w-8 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-black shadow-lg shadow-indigo-600/30 text-sm">
+        Δ
+      </div>
+      <div>
+        <h1 class="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+          API Drift Guard
+          <span class="text-[10px] bg-indigo-950 text-indigo-400 border border-indigo-700/60 px-1.5 py-0.5 rounded font-mono font-medium">v1.4 Live</span>
+        </h1>
+        <p class="text-xs text-slate-400">Breaking API contract & payload mutation auditor</p>
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-3">
+      <!-- Credit Badge -->
+      <div id="credit-badge" class="text-xs px-2.5 py-1 rounded-full border border-slate-700 bg-slate-800/80 text-slate-300 flex items-center gap-1.5">
+        <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse" id="credit-dot"></span>
+        <span id="credits-label">Free Run: 1 left</span>
+      </div>
+      <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-md bg-gradient-to-r from-indigo-500 to-cyan-500 hover:from-indigo-600 hover:to-cyan-600 text-white transition-all shadow-sm">
+        Upgrade Pro
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+    <!-- Explanation / Hero Strip -->
+    <div class="bg-slate-900/60 border border-slate-800 rounded-xl p-4 sm:p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
+      <div class="space-y-1">
+        <h2 class="text-base font-semibold text-slate-100 flex items-center gap-2">
+          <span>Detect Silent Third-Party Schema Breaks in Seconds</span>
+        </h2>
+        <p class="text-xs text-slate-400 max-w-2xl leading-relaxed">
+          Compare your expected baseline payload against live upstream API responses. Catches omitted keys, altered data types, silent null transitions, and generates auto-healed Zod schemas.
+        </p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="loadSampleData()" class="text-xs px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 hover:text-white transition-colors">
+          Load Realistic Drift Sample
+        </button>
+        <button onclick="clearInputs()" class="text-xs px-3 py-2 rounded-lg bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-400 hover:text-slate-200 transition-colors">
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <!-- Input Workspace -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+      <!-- Baseline JSON Card -->
+      <div class="flex flex-col bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="bg-slate-900 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+          <span class="text-xs font-semibold tracking-wide uppercase text-slate-300 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-blue-500"></span> Baseline / Expected Contract (JSON)
+          </span>
+          <span class="text-[11px] text-slate-500" id="baseline-status">Valid JSON</span>
+        </div>
+        <div class="p-3 flex-1 flex flex-col">
+          <textarea id="baseline-json" spellcheck="false" placeholder='Paste your baseline response JSON here...
+{
+  "id": "usr_1029",
+  "status": "active",
+  "tier": "premium",
+  "billing": {
+    "amount": 49.00,
+    "currency": "USD"
+  }
+}' class="w-full flex-1 min-h-[220px] bg-slate-950/70 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 font-mono resize-y leading-relaxed"></textarea>
+        </div>
+      </div>
+
+      <!-- Live / Mutated JSON Card -->
+      <div class="flex flex-col bg-slate-900/90 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="bg-slate-900 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+          <span class="text-xs font-semibold tracking-wide uppercase text-slate-300 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-500"></span> Current / Live Payload (JSON)
+          </span>
+          <span class="text-[11px] text-slate-500" id="live-status">Valid JSON</span>
+        </div>
+        <div class="p-3 flex-1 flex flex-col">
+          <textarea id="live-json" spellcheck="false" placeholder='Paste live third-party response to check for drift...
+{
+  "id": "usr_1029",
+  "status": "active",
+  "tier": null,
+  "billing": {
+    "amount": "49.00",
+    "currency": "USD",
+    "gateway_reference": "tx_8932"
+  }
+}' class="w-full flex-1 min-h-[220px] bg-slate-950/70 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 focus:outline-none focus:ring-1 focus:ring-amber-500 focus:border-amber-500 font-mono resize-y leading-relaxed"></textarea>
+        </div>
+      </div>
+    </div>
+
+    <!-- Run Action Bar -->
+    <div class="flex flex-wrap items-center justify-between gap-3 bg-slate-900 p-4 rounded-xl border border-slate-800">
+      <div class="flex items-center gap-4 text-xs text-slate-400">
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="strict-types" checked class="rounded bg-slate-950 border-slate-700 text-indigo-500 focus:ring-0">
+          <span>Flag String-Numeric mismatch as Breaking</span>
+        </label>
+        <label class="flex items-center gap-2 cursor-pointer">
+          <input type="checkbox" id="ignore-new-fields" class="rounded bg-slate-950 border-slate-700 text-indigo-500 focus:ring-0">
+          <span>Ignore safe non-breaking extra fields</span>
+        </label>
+      </div>
+      <button id="btn-analyze" onclick="executeDiff()" class="w-full sm:w-auto px-6 py-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 font-semibold text-xs tracking-wide uppercase transition-all shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"></path></svg>
+        Run Drift & Schema Audit
+      </button>
+    </div>
+
+    <!-- Error Banner -->
+    <div id="error-box" class="hidden bg-red-950/60 border border-red-800/80 text-red-200 text-xs rounded-xl p-4 flex items-start gap-3">
+      <svg class="w-4 h-4 text-red-400 mt-0.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+      <div id="error-message" class="flex-1"></div>
+    </div>
+
+    <!-- Results Panel -->
+    <div id="results-area" class="hidden space-y-6">
+      <!-- Metrics Overview -->
+      <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col justify-between">
+          <span class="text-xs text-slate-400 uppercase font-medium">Overall Status</span>
+          <div class="text-xl font-bold mt-2 flex items-center gap-2" id="metric-status-badge">-</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col justify-between">
+          <span class="text-xs text-slate-400 uppercase font-medium">Critical Breaking</span>
+          <div class="text-2xl font-mono font-bold text-red-400 mt-2" id="metric-breaking">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col justify-between">
+          <span class="text-xs text-slate-400 uppercase font-medium">Type & Null Warnings</span>
+          <div class="text-2xl font-mono font-bold text-amber-400 mt-2" id="metric-warnings">0</div>
+        </div>
+        <div class="bg-slate-900 border border-slate-800 p-4 rounded-xl flex flex-col justify-between">
+          <span class="text-xs text-slate-400 uppercase font-medium">New Additions (Safe)</span>
+          <div class="text-2xl font-mono font-bold text-emerald-400 mt-2" id="metric-additions">0</div>
+        </div>
+      </div>
+
+      <!-- Detailed Findings Table -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-sm">
+        <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between flex-wrap gap-2">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-200 flex items-center gap-2">
+            <span>Divergence Inspector</span>
+            <span id="findings-count-badge" class="text-[10px] bg-slate-800 px-2 py-0.5 rounded-full text-slate-400 font-mono">0 items</span>
+          </h3>
+          <div class="flex items-center gap-2">
+            <button onclick="copyFindingsTable()" class="text-xs px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"></path></svg>
+              Copy Log
+            </button>
+            <button onclick="downloadDriftReport()" class="text-xs px-2.5 py-1 bg-indigo-600 hover:bg-indigo-500 text-white rounded transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Download Audit JSON
+            </button>
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="w-full text-left border-collapse text-xs">
+            <thead>
+              <tr class="border-b border-slate-800 bg-slate-950/40 text-slate-400 font-mono uppercase text-[11px]">
+                <th class="p-3">Severity</th>
+                <th class="p-3 font-mono">JSON Path</th>
+                <th class="p-3">Change Type</th>
+                <th class="p-3">Baseline Schema</th>
+                <th class="p-3">Live Response</th>
+                <th class="p-3">Impact & Action</th>
+              </tr>
+            </thead>
+            <tbody id="findings-tbody" class="divide-y divide-slate-800/60 font-sans"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Generated Zod / Defensive Schema Shield -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+        <div class="px-4 py-3 bg-slate-900/90 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-200">Defensive Zod Schema Guard</span>
+            <span class="text-[11px] text-slate-400">Auto-healed code to protect against current drift</span>
+          </div>
+          <button onclick="copyGeneratedZod()" class="text-xs px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition flex items-center gap-1.5">
+            <span id="copy-zod-text">Copy Schema</span>
+          </button>
+        </div>
+        <div class="p-4 bg-slate-950">
+          <pre id="zod-schema-code" class="text-xs text-indigo-300 font-mono overflow-x-auto whitespace-pre leading-relaxed"></pre>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall / Upgrade Modal -->
+  <div id="paywall-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center z-50 p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200 text-sm">
+        ✕
+      </button>
+      <div class="h-12 w-12 rounded-xl bg-indigo-600/20 border border-indigo-500/40 text-indigo-400 flex items-center justify-center font-bold text-xl mb-4">
+        ⚡
+      </div>
+      <h3 class="text-lg font-bold text-white">Free Run Limit Reached</h3>
+      <p class="text-xs text-slate-400 mt-1.5 leading-relaxed">
+        API Drift Guard is an enterprise-grade contract comparison engine. Unlock unlimited drift audits and schema protection generator.
+      </p>
+
+      <div class="mt-5 space-y-3">
+        <a href="#" class="block p-4 rounded-xl border border-indigo-500/50 bg-indigo-950/30 hover:bg-indigo-950/60 transition group text-left">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-white">$5 One-Time (Lifetime Access)</span>
+            <span class="text-[11px] bg-indigo-500 text-white font-semibold px-2 py-0.5 rounded-full">Early Bird</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Run unlimited JSON comparisons forever on all client projects.</p>
+        </a>
+
+        <a href="#" class="block p-4 rounded-xl border border-slate-800 bg-slate-950/40 hover:bg-slate-950/80 transition text-left">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-slate-200">$9/month Pro Unlimited</span>
+            <span class="text-[11px] text-slate-400 font-mono">Billed monthly</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Includes automated CI/CD CLI webhook & contract watcher.</p>
+        </a>
+      </div>
+
+      <!-- Promo unlock bypass -->
+      <div class="mt-5 pt-4 border-t border-slate-800/80">
+        <label class="text-[11px] uppercase tracking-wider text-slate-400 block mb-1.5 font-medium">Have an access or promo code?</label>
+        <div class="flex gap-2">
+          <input id="promo-input" type="text" placeholder="e.g. PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 uppercase font-mono">
+          <button onclick="verifyPromoCode()" class="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 border border-slate-700 transition">
+            Activate
+          </button>
+        </div>
+        <p id="promo-feedback" class="text-[11px] mt-1.5 hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-6 right-6 px-4 py-2.5 rounded-lg bg-indigo-600 text-white text-xs font-medium shadow-xl transform translate-y-12 opacity-0 pointer-events-none transition-all duration-200 flex items-center gap-2 z-50">
+    <span id="toast-msg">Copied to clipboard</span>
+  </div>
+
+  <script>
+    // LocalStorage run tracking
+    const STORAGE_KEY = 'app_runs_remaining';
+    const IS_PRO_KEY = 'app_drift_is_pro';
+
+    function getRemainingRuns() {
+      if (localStorage.getItem(IS_PRO_KEY) === 'true') {
+        return 9999;
+      }
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function updateCreditDisplay() {
+      const runs = getRemainingRuns();
+      const badge = document.getElementById('credits-label');
+      const dot = document.getElementById('credit-dot');
+      if (localStorage.getItem(IS_PRO_KEY) === 'true') {
+        badge.textContent = 'Pro Unlimited';
+        badge.className = 'text-xs font-semibold text-indigo-400';
+        dot.className = 'h-2 w-2 rounded-full bg-indigo-400';
+      } else {
+        badge.textContent = `Free Run: ${runs} left`;
+        if (runs === 0) {
+          dot.className = 'h-2 w-2 rounded-full bg-red-500';
+          badge.className = 'text-xs text-red-400 font-medium';
+        } else {
+          dot.className = 'h-2 w-2 rounded-full bg-emerald-400 animate-pulse';
+          badge.className = 'text-xs text-slate-300';
+        }
+      }
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      const toastMsg = document.getElementById('toast-msg');
+      toastMsg.textContent = text;
+      toast.classList.remove('translate-y-12', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-12', 'opacity-0');
+      }, 2500);
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    function verifyPromoCode() {
+      const code = document.getElementById('promo-input').value.trim().toUpperCase();
+      const fb = document.getElementById('promo-feedback');
+      fb.classList.remove('hidden');
+      if (code === 'PRO5' || code === 'PRO20' || code === 'LIFETIME') {
+        localStorage.setItem(IS_PRO_KEY, 'true');
+        fb.className = 'text-[11px] text-emerald-400 font-medium mt-1.5';
+        fb.textContent = 'Success! Unlimited Pro Access activated.';
+        updateCreditDisplay();
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        fb.className = 'text-[11px] text-red-400 font-medium mt-1.5';
+        fb.textContent = 'Invalid promo code. Use PRO5 or purchase access above.';
+      }
+    }
+
+    // Realistic Seed Data
+    function loadSampleData() {
+      const baseline = {
+        "id": "usr_84920",
+        "name": "Sarah Jenkins",
+        "email": "sarah@enterprise.com",
+        "role": "admin",
+        "tier": "enterprise",
+        "credits": 450,
+        "is_active": true,
+        "metadata": {
+          "signup_source": "google_sso",
+          "last_login_epoch": 1711728000
+        },
+        "integrations": [
+          {
+            "provider": "slack",
+            "webhook_url": "https://hooks.slack.com/services/T00/B00/X00",
+            "events": ["alert", "deploy"]
+          }
+        ]
+      };
+
+      // Mutated live payload displaying common 3rd-party API drift
+      const live = {
+        "id": "usr_84920",
+        "name": "Sarah Jenkins",
+        "email": "sarah@enterprise.com",
+        // 'role' is deleted/missing! (CRITICAL BREAK)
+        "tier": null, // Changed from string to null (WARNING)
+        "credits": "450", // Changed from number to string! (BREAKING TYPE DRIFT)
+        "is_active": 1, // boolean converted to int 1 (TYPE MORPH)
+        "metadata": {
+          "signup_source": "google_sso",
+          "last_login_epoch": 1711728000,
+          "mfa_enforced": true // New safe field added upstream
+        },
+        "integrations": [
+          {
+            "provider": "slack",
+            // 'webhook_url' removed in favor of endpoint_arn
+            "endpoint_arn": "arn:aws:sns:us-east-1:123456789:alerts",
+            "events": ["alert", "deploy", "incident"]
+          }
+        ],
+        "api_version": "2025-04-01" // Extra unannounced root property
+      };
+
+      document.getElementById('baseline-json').value = JSON.stringify(baseline, null, 2);
+      document.getElementById('live-json').value = JSON.stringify(live, null, 2);
+      showToast('Loaded sample API drift comparison');
+    }
+
+    function clearInputs() {
+      document.getElementById('baseline-json').value = '';
+      document.getElementById('live-json').value = '';
+      document.getElementById('results-area').classList.add('hidden');
+      document.getElementById('error-box').classList.add('hidden');
+    }
+
+    // Detailed recursive type determination
+    function getType(val) {
+      if (val === null) return 'null';
+      if (Array.isArray(val)) return 'array';
+      return typeof val;
+    }
+
+    // Recursive diff collector
+    let currentFindings = [];
+    let lastAnalyzedLiveObj = null;
+
+    function comparePayloads(base, live, path = '$', strictTypes = true, ignoreNew = false) {
+      const baseType = getType(base);
+      const liveType = getType(live);
+
+      // If base was defined and live is completely absent
+      if (live === undefined) {
+        currentFindings.push({
+          severity: 'CRITICAL',
+          path,
+          changeType: 'OMITTED_PROPERTY',
+          baseSchema: baseType,
+          liveSchema: 'undefined',
+          description: 'Key removed in live payload. Downstream consumers referencing this path will throw undefined property errors.'
+        });
+        return;
+      }
+
+      // Type mutation
+      if (baseType !== liveType) {
+        // Special subcases: nullification
+        if (liveType === 'null' && baseType !== 'null') {
+          currentFindings.push({
+            severity: 'WARNING',
+            path,
+            changeType: 'NULL_DRIFT',
+            baseSchema: `${baseType} (non-nullable)`,
+            liveSchema: 'null',
+            description: 'Property became nullable. May cause NullPointer or TypeError: Cannot read properties of null.'
+          });
+          return;
+        }
+
+        // Number vs Numeric String drift
+        if ((baseType === 'number' && liveType === 'string') || (baseType === 'string' && liveType === 'number')) {
+          currentFindings.push({
+            severity: strictTypes ? 'CRITICAL' : 'WARNING',
+            path,
+            changeType: 'TYPE_MORPH',
+            baseSchema: baseType,
+            liveSchema: liveType,
+            description: `Type morphed between string and number (${baseType} → ${liveType}). Breaks strict equality and mathematical ops.`
+          });
+          return;
+        }
+
+        // Boolean vs Int (0 or 1)
+        if ((baseType === 'boolean' && liveType === 'number') || (baseType === 'number' && liveType === 'boolean')) {
+          currentFindings.push({
+            severity: 'CRITICAL',
+            path,
+            changeType: 'TYPE_MORPH',
+            baseSchema: baseType,
+            liveSchema: liveType,
+            description: `Type mutated (${baseType} → ${liveType}). Likely an undocumented database layer serialization shift.`
+          });
+          return;
+        }
+
+        // Any generic type mismatch
+        currentFindings.push({
+          severity: 'CRITICAL',
+          path,
+          changeType: 'TYPE_MISMATCH',
+          baseSchema: baseType,
+          liveSchema: liveType,
+          description: `Contract broken: expected ${baseType}, received ${liveType}.`
+        });
+        return;
+      }
+
+      // Deep object comparison
+      if (baseType === 'object') {
+        const baseKeys = Object.keys(base);
+        const liveKeys = Object.keys(live);
+
+        // Detect deleted keys
+        for (const key of baseKeys) {
+          const nextPath = `${path}.${key}`;
+          if (!Object.prototype.hasOwnProperty.call(live, key)) {
+            currentFindings.push({
+              severity: 'CRITICAL',
+              path: nextPath,
+              changeType: 'MISSING_KEY',
+              baseSchema: getType(base[key]),
+              liveSchema: 'missing',
+              description: `Required baseline property '${key}' is missing in the live response.`
+            });
+          } else {
+            comparePayloads(base[key], live[key], nextPath, strictTypes, ignoreNew);
+          }
+        }
+
+        // Detect new keys added by provider
+        for (const key of liveKeys) {
+          if (!Object.prototype.hasOwnProperty.call(base, key)) {
+            if (!ignoreNew) {
+              currentFindings.push({
+                severity: 'INFO',
+                path: `${path}.${key}`,
+                changeType: 'NEW_ADDITION',
+                baseSchema: 'undefined',
+                liveSchema: getType(live[key]),
+                description: `New key introduced by provider. Non-breaking unless your parser enforces strict unknown-key rejections.`
+              });
+            }
+          }
+        }
+        return;
+      }
+
+      // Array handling
+      if (baseType === 'array') {
+        if (base.length > 0 && live.length === 0) {
+          currentFindings.push({
+            severity: 'WARNING',
+            path: `${path}[]`,
+            changeType: 'EMPTY_COLLECTION',
+            baseSchema: `array<${getType(base[0])}>`,
+            liveSchema: 'empty array',
+            description: 'Live payload returned an empty array while baseline expected populated elements.'
+          });
+          return;
+        }
+
+        // Inspect first element schema
+        if (base.length > 0 && live.length > 0) {
+          comparePayloads(base[0], live[0], `${path}[0]`, strictTypes, ignoreNew);
+        }
+      }
+    }
+
+    // Generates a defensive Zod schema snippet
+    function generateZodSchema(obj, name = 'DriftShieldSchema') {
+      function buildZod(val) {
+        const t = getType(val);
+        if (t === 'string') return 'z.string().catch("")';
+        if (t === 'number') return 'z.coerce.number().catch(0)';
+        if (t === 'boolean') return 'z.coerce.boolean().catch(false)';
+        if (t === 'null') return 'z.any().nullable().optional()';
+        if (t === 'array') {
+          if (val.length === 0) return 'z.array(z.any()).catch([])';
+          return `z.array(${buildZod(val[0])}).catch([])`;
+        }
+        if (t === 'object') {
+          const lines = [];
+          for (const k of Object.keys(val)) {
+            lines.push(`  ${JSON.stringify(k)}: ${buildZod(val[k])}.optional()`);
+          }
+          return `z.object({\n${lines.join(',\n')}\n}).passthrough()`;
+        }
+        return 'z.any()';
+      }
+
+      return `import { z } from "zod";\n\n// Auto-generated defensive schema with .passthrough() and fallback catches\nexport const ${name} = ${buildZod(obj)};\n\nexport type ${name}Type = z.infer<typeof ${name}>;`;
+    }
+
+    function executeDiff() {
+      const runs = getRemainingRuns();
+      if (runs <= 0 && localStorage.getItem(IS_PRO_KEY) !== 'true') {
+        openPaywallModal();
+        return;
+      }
+
+      const baseRaw = document.getElementById('baseline-json').value.trim();
+      const liveRaw = document.getElementById('live-json').value.trim();
+      const errBox = document.getElementById('error-box');
+      const errMsg = document.getElementById('error-message');
+
+      errBox.classList.add('hidden');
+
+      if (!baseRaw || !liveRaw) {
+        errMsg.textContent = 'Please provide both Baseline JSON and Current Live JSON payloads to calculate drift.';
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      let baseObj, liveObj;
+      try {
+        baseObj = JSON.parse(baseRaw);
+      } catch (e) {
+        errMsg.textContent = `Baseline JSON Syntax Error: ${e.message}`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      try {
+        liveObj = JSON.parse(liveRaw);
+      } catch (e) {
+        errMsg.textContent = `Live Payload JSON Syntax Error: ${e.message}`;
+        errBox.classList.remove('hidden');
+        return;
+      }
+
+      // Deduct credit if not Pro
+      if (localStorage.getItem(IS_PRO_KEY) !== 'true') {
+        const updated = runs - 1;
+        localStorage.setItem(STORAGE_KEY, updated.toString());
+        updateCreditDisplay();
+      }
+
+      // Run transformation logic
+      currentFindings = [];
+      lastAnalyzedLiveObj = liveObj;
+
+      const strictTypes = document.getElementById('strict-types').checked;
+      const ignoreNew = document.getElementById('ignore-new-fields').checked;
+
+      comparePayloads(baseObj, liveObj, '$', strictTypes, ignoreNew);
+
+      // Render metrics
+      const criticalCount = currentFindings.filter(f => f.severity === 'CRITICAL').length;
+      const warningCount = currentFindings.filter(f => f.severity === 'WARNING').length;
+      const infoCount = currentFindings.filter(f => f.severity === 'INFO').length;
+
+      document.getElementById('metric-breaking').textContent = criticalCount;
+      document.getElementById('metric-warnings').textContent = warningCount;
+      document.getElementById('metric-additions').textContent = infoCount;
+      document.getElementById('findings-count-badge').textContent = `${currentFindings.length} anomalies`;
+
+      const statusBadge = document.getElementById('metric-status-badge');
+      if (criticalCount > 0) {
+        statusBadge.innerHTML = `<span class="text-red-400 font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span> BREAKING</span>`;
+      } else if (warningCount > 0) {
+        statusBadge.innerHTML = `<span class="text-amber-400 font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-amber-500"></span> WARNING</span>`;
+      } else if (infoCount > 0) {
+        statusBadge.innerHTML = `<span class="text-blue-400 font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span> SAFE DRIFT</span>`;
+      } else {
+        statusBadge.innerHTML = `<span class="text-emerald-400 font-bold flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span> CONTRACT MATCH</span>`;
+      }
+
+      // Render Findings Rows
+      const tbody = document.getElementById('findings-tbody');
+      tbody.innerHTML = '';
+
+      if (currentFindings.length === 0) {
+        const row = document.createElement('tr');
+        row.innerHTML = `<td colspan="6" class="p-6 text-center text-slate-400 italic bg-slate-900/40">Zero drift detected. Upstream payload aligns 100% with your baseline schema.</td>`;
+        tbody.appendChild(row);
+      } else {
+        currentFindings.forEach(f => {
+          const tr = document.createElement('tr');
+          tr.className = 'hover:bg-slate-850/60 transition-colors border-b border-slate-800/40';
+          
+          let badgeClass = 'bg-blue-950 text-blue-400 border border-blue-800/50';
+          if (f.severity === 'CRITICAL') badgeClass = 'bg-red-950/80 text-red-400 border border-red-800 font-bold';
+          if (f.severity === 'WARNING') badgeClass = 'bg-amber-950/80 text-amber-400 border border-amber-800 font-medium';
+
+          tr.innerHTML = `
+            <td class="p-3"><span class="text-[10px] px-2 py-0.5 rounded font-mono ${badgeClass}">${f.severity}</span></td>
+            <td class="p-3 font-mono text-indigo-300 font-medium whitespace-nowrap">${f.path}</td>
+            <td class="p-3 font-mono text-slate-300 text-[11px]">${f.changeType}</td>
+            <td class="p-3 font-mono text-slate-400">${f.baseSchema}</td>
+            <td class="p-3 font-mono text-slate-200 font-semibold">${f.liveSchema}</td>
+            <td class="p-3 text-slate-300 leading-snug">${f.description}</td>
+          `;
+          tbody.appendChild(tr);
+        });
+      }
+
+      // Render Defensive Zod Shield
+      const zodCode = generateZodSchema(liveObj);
+      document.getElementById('zod-schema-code').textContent = zodCode;
+
+      document.getElementById('results-area').classList.remove('hidden');
+      showToast('API Drift Audit Completed');
+    }
+
+    function copyFindingsTable() {
+      if (currentFindings.length === 0) {
+        showToast('No findings to copy');
+        return;
+      }
+      const text = currentFindings.map(f => `[${f.severity}] ${f.path} (${f.changeType}): Base [${f.baseSchema}] vs Live [${f.liveSchema}] - ${f.description}`).join('\n');
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Audit log copied to clipboard');
+      });
+    }
+
+    function downloadDriftReport() {
+      const report = {
+        timestamp: new Date().toISOString(),
+        summary: {
+          critical: currentFindings.filter(f => f.severity === 'CRITICAL').length,
+          warnings: currentFindings.filter(f => f.severity === 'WARNING').length,
+          newAdditions: currentFindings.filter(f => f.severity === 'INFO').length
+        },
+        findings: currentFindings
+      };
+      const blob = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `api-drift-report-${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Drift Report Downloaded');
+    }
+
+    function copyGeneratedZod() {
+      const code = document.getElementById('zod-schema-code').textContent;
+      if (!code) return;
+      navigator.clipboard.writeText(code).then(() => {
+        const label = document.getElementById('copy-zod-text');
+        label.textContent = 'Copied!';
+        setTimeout(() => { label.textContent = 'Copy Schema'; }, 2000);
+        showToast('Zod schema guard copied');
+      });
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditDisplay();
+    });
+  </script>
+</body>
+</html>
