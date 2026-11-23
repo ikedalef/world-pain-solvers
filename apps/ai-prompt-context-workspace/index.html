@@ -1,0 +1,618 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AI Context & Prompt Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              850: '#111827',
+              950: '#030712',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-indigo-600/20 text-indigo-400 rounded-lg border border-indigo-500/30">
+          <i class="fa-solid font-mono fa-terminal text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            AI Prompt & Context Studio
+            <span class="text-xs px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 font-medium">v1.0 Pro</span>
+          </h1>
+          <p class="text-xs text-slate-400">Variable Injection • Context Cleaning • Token & Cost Analytics</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4">
+        <!-- Runs Badge -->
+        <div id="creditBadge" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-300 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" id="statusDot"></span>
+          <span id="runCounterText">Free Runs: 1 left</span>
+        </div>
+
+        <button onclick="openPaywallModal()" class="px-4 py-1.5 text-xs font-bold rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-lg shadow-indigo-500/20 transition-all flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Upgrade</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 flex flex-col gap-6">
+    
+    <!-- Action Toolbar -->
+    <div class="flex flex-wrap items-center justify-between gap-4 bg-slate-900/50 p-4 rounded-xl border border-slate-800">
+      <div class="flex items-center space-x-3">
+        <label class="text-xs font-medium text-slate-400 uppercase tracking-wider">Target AI Model:</label>
+        <select id="modelSelector" onchange="calculateMetrics()" class="bg-slate-950 border border-slate-700 text-slate-200 text-xs rounded-lg px-3 py-2 focus:ring-2 focus:ring-indigo-500 focus:outline-none">
+          <option value="gpt4o">GPT-4o ($2.50 / 1M Input Tokens)</option>
+          <option value="claude35">Claude 3.5 Sonnet ($3.00 / 1M Input Tokens)</option>
+          <option value="gpt35">GPT-3.5 Turbo ($0.50 / 1M Input Tokens)</option>
+          <option value="llama3">Llama 3 70B ($0.70 / 1M Input Tokens)</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button onclick="loadSampleData()" class="px-3 py-1.5 text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors flex items-center gap-1.5">
+          <i class="fa-solid fa-folder-open text-indigo-400"></i>
+          <span>Load Sample Payload</span>
+        </button>
+        <button onclick="clearAll()" class="px-3 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg transition-colors">
+          Clear
+        </button>
+        <button onclick="processPrompt()" class="px-5 py-2 text-xs font-bold text-white bg-indigo-600 hover:bg-indigo-500 active:scale-95 rounded-lg shadow-md shadow-indigo-600/30 transition-all flex items-center gap-2">
+          <i class="fa-solid fa-play"></i>
+          <span>Compile & Process Context</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left Column: Inputs & Engineering (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col gap-5">
+        
+        <!-- System Prompt & Template Box -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden flex flex-col">
+          <div class="bg-slate-850 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-sliders text-indigo-400 text-xs"></i>
+              <span class="text-xs font-bold text-slate-200 tracking-wide uppercase">1. System & User Prompt Template</span>
+            </div>
+            <span class="text-[11px] text-slate-400">Use <code class="text-indigo-300 bg-slate-800 px-1 py-0.5 rounded">{{variable_name}}</code> syntax</span>
+          </div>
+          <div class="p-4 flex flex-col gap-3">
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">System Instruction</label>
+              <textarea id="systemPrompt" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:ring-1 focus:ring-indigo-500 focus:outline-none resize-y" placeholder="You are an expert software architecture bot assigned to task {{task_id}}..."></textarea>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-400 mb-1">User Prompt Template</label>
+              <textarea id="userPrompt" rows="5" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:ring-1 focus:ring-indigo-500 focus:outline-none resize-y" placeholder="Analyze the following issue report for project {{project_name}}:
+
+User Context:
+{{context_data}}
+
+Provide resolution for user: {{user_email}}"></textarea>
+            </div>
+          </div>
+        </div>
+
+        <!-- Raw Context & Data Cleaner Box -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden flex flex-col">
+          <div class="bg-slate-850 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-wand-magic-sparkles text-indigo-400 text-xs"></i>
+              <span class="text-xs font-bold text-slate-200 tracking-wide uppercase">2. Context Sanitizer & Raw Data</span>
+            </div>
+            <div class="flex items-center space-x-2 text-xs">
+              <button onclick="cleanContext()" class="text-indigo-400 hover:text-indigo-300 underline text-xs font-medium">Auto-Clean Text</button>
+            </div>
+          </div>
+          <div class="p-4 flex flex-col gap-3">
+            <div class="flex flex-wrap gap-3 text-xs bg-slate-950/60 p-2.5 rounded-lg border border-slate-800/80">
+              <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <input type="checkbox" id="optStripAnsi" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span>Strip ANSI Codes</span>
+              </label>
+              <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <input type="checkbox" id="optNormalizeSpaces" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span>Normalize Whitespace</span>
+              </label>
+              <label class="flex items-center gap-1.5 text-slate-300 cursor-pointer">
+                <input type="checkbox" id="optStripHtml" class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span>Remove HTML Tags</span>
+              </label>
+            </div>
+            <textarea id="rawContextInput" rows="4" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:ring-1 focus:ring-indigo-500 focus:outline-none resize-y" placeholder="Paste raw console logs, multi-line error traces, JSON strings, or HTML snippets here..."></textarea>
+          </div>
+        </div>
+
+        <!-- Variable Dictionary Box -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 overflow-hidden flex flex-col">
+          <div class="bg-slate-850 px-4 py-2.5 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <i class="fa-solid fa-code text-indigo-400 text-xs"></i>
+              <span class="text-xs font-bold text-slate-200 tracking-wide uppercase">3. Variable Bindings (JSON format)</span>
+            </div>
+            <span class="text-[11px] text-slate-400">Valid JSON Object</span>
+          </div>
+          <div class="p-4">
+            <textarea id="variableBindings" rows="4" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:ring-1 focus:ring-indigo-500 focus:outline-none resize-y" placeholder='{
+  "task_id": "TASK-9821",
+  "project_name": "GrokWorkspace",
+  "user_email": "dev@company.com"
+}'></textarea>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Right Column: Transformed Output & Analytics (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-5">
+        
+        <!-- Analytics & Token Window Card -->
+        <div class="bg-gradient-to-br from-slate-900 to-slate-900/90 rounded-xl border border-slate-800 p-4 flex flex-col justify-between">
+          <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 flex items-center justify-between">
+            <span>Token & Cost Analytics</span>
+            <i class="fa-solid fa-chart-pie text-indigo-400"></i>
+          </h3>
+          
+          <div class="grid grid-cols-3 gap-3 text-center">
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80 flex flex-col justify-center">
+              <span class="text-[10px] text-slate-400 font-medium uppercase">Est. Tokens</span>
+              <span id="tokenCountVal" class="text-xl font-extrabold text-indigo-400 mt-1">0</span>
+            </div>
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80 flex flex-col justify-center">
+              <span class="text-[10px] text-slate-400 font-medium uppercase">Char Count</span>
+              <span id="charCountVal" class="text-xl font-extrabold text-slate-200 mt-1">0</span>
+            </div>
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80 flex flex-col justify-center">
+              <span class="text-[10px] text-slate-400 font-medium uppercase">Est. Cost / Run</span>
+              <span id="costEstVal" class="text-xl font-extrabold text-emerald-400 mt-1">$0.0000</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Compiled Result Output -->
+        <div class="bg-slate-900 rounded-xl border border-slate-800 flex-1 flex flex-col min-h-[400px] overflow-hidden">
+          <!-- Tabs & Top Bar -->
+          <div class="bg-slate-850 px-4 py-2 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex space-x-1">
+              <button id="tabRawBtn" onclick="switchOutputTab('raw')" class="px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all">Rendered Prompt</button>
+              <button id="tabOpenAiBtn" onclick="switchOutputTab('openai')" class="px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all">OpenAI Payload</button>
+              <button id="tabAnthropicBtn" onclick="switchOutputTab('anthropic')" class="px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all">Anthropic JSON</button>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="copyOutputToClipboard()" class="p-1.5 text-slate-400 hover:text-indigo-400 hover:bg-slate-800 rounded transition-colors" title="Copy Output">
+                <i class="fa-regular fa-copy text-sm"></i>
+              </button>
+              <button onclick="downloadOutput()" class="p-1.5 text-slate-400 hover:text-indigo-400 hover:bg-slate-800 rounded transition-colors" title="Download File">
+                <i class="fa-solid fa-download text-sm"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Output Display Container -->
+          <div class="p-4 flex-1 bg-slate-950 overflow-y-auto font-mono text-xs text-slate-300 leading-relaxed relative">
+            <pre id="outputDisplay" class="whitespace-pre-wrap break-all">Click "Compile & Process Context" to assemble prompt payload.</pre>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800 bg-slate-900/40 py-4 mt-8 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row justify-between items-center gap-2">
+      <p>© 2025 AI Prompt & Context Studio — Real JavaScript Data Transformer</p>
+      <p class="text-slate-400">100% Client-Side Processing • No External Server Latency</p>
+    </div>
+  </footer>
+
+  <!-- Paywall / Upgrade Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative animate-in fade-in zoom-in duration-200">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200 p-1 rounded-lg bg-slate-800/50">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="text-center mb-6">
+        <div class="inline-flex p-3 bg-gradient-to-tr from-indigo-500 to-purple-500 rounded-2xl text-white shadow-lg shadow-indigo-500/30 mb-3">
+          <i class="fa-solid fa-lock-open text-2xl"></i>
+        </div>
+        <h3 class="text-xl font-bold text-white">Upgrade to Pro Unlimited</h3>
+        <p class="text-xs text-slate-400 mt-1">You've reached the free run limit. Choose a plan to unlock unlimited context engineering.</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <!-- Option 1 -->
+        <div class="border border-indigo-500/40 bg-indigo-500/5 rounded-xl p-4 flex flex-col justify-between hover:border-indigo-500 transition-all cursor-pointer group">
+          <div>
+            <span class="text-[10px] font-bold text-indigo-400 uppercase tracking-widest">Best Value</span>
+            <h4 class="text-base font-extrabold text-white mt-1">Lifetime Early Bird</h4>
+            <p class="text-2xl font-black text-white mt-2">$5 <span class="text-xs font-normal text-slate-400">one-time</span></p>
+            <ul class="text-xs text-slate-300 mt-3 space-y-1.5">
+              <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unlimited Compiles</li>
+              <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> All Model Pricing</li>
+              <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Export JSON Schemas</li>
+            </ul>
+          </div>
+          <a href="https://stripe.com" target="_blank" class="mt-4 block text-center py-2 text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg transition-colors shadow-md shadow-indigo-600/30">
+            Get Lifetime ($5)
+          </a>
+        </div>
+
+        <!-- Option 2 -->
+        <div class="border border-slate-800 bg-slate-950/60 rounded-xl p-4 flex flex-col justify-between hover:border-slate-700 transition-all cursor-pointer">
+          <div>
+            <span class="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Monthly Pro</span>
+            <h4 class="text-base font-extrabold text-white mt-1">Pro Membership</h4>
+            <p class="text-2xl font-black text-white mt-2">$9 <span class="text-xs font-normal text-slate-400">/ month</span></p>
+            <ul class="text-xs text-slate-300 mt-3 space-y-1.5">
+              <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Unlimited Compiles</li>
+              <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Priority Features</li>
+              <li class="flex items-center gap-1.5"><i class="fa-solid fa-check text-emerald-400 text-[10px]"></i> Cancel Anytime</li>
+            </ul>
+          </div>
+          <a href="https://stripe.com" target="_blank" class="mt-4 block text-center py-2 text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition-colors">
+            Subscribe ($9/mo)
+          </a>
+        </div>
+      </div>
+
+      <!-- Promo Code Activation Section -->
+      <div class="bg-slate-950 p-3 rounded-xl border border-slate-800 flex items-center gap-2">
+        <input type="text" id="promoCodeInput" placeholder="Enter Access Code (e.g. PRO5)" class="bg-slate-900 text-slate-200 border border-slate-800 text-xs rounded-lg px-3 py-2 flex-1 focus:outline-none focus:ring-1 focus:ring-indigo-500 uppercase tracking-wider font-mono">
+        <button onclick="activatePromo()" class="px-4 py-2 text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white rounded-lg transition-colors">
+          Unlock
+        </button>
+      </div>
+      <p id="promoMsg" class="text-[11px] text-center mt-2 hidden"></p>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-slate-800 text-slate-200 border border-slate-700 px-4 py-3 rounded-xl shadow-2xl flex items-center gap-3 transition-opacity duration-300 opacity-0 pointer-events-none">
+    <i id="toastIcon" class="fa-solid fa-circle-check text-emerald-400 text-base"></i>
+    <span id="toastText" class="text-xs font-medium">Action completed successfully.</span>
+  </div>
+
+  <script>
+    // State Management
+    let activeTab = 'raw';
+    let processedOutput = {
+      raw: '',
+      openai: {},
+      anthropic: {}
+    };
+
+    const MODEL_PRICING = {
+      gpt4o: 0.0000025,    // $2.50 per 1k * 1k = 1M tokens
+      claude35: 0.0000030, // $3.00 per 1M tokens
+      gpt35: 0.0000005,    // $0.50 per 1M tokens
+      llama3: 0.0000007     // $0.70 per 1M tokens
+    };
+
+    // Credit & Paywall Architecture
+    function getRunsRemaining() {
+      const stored = localStorage.getItem('app_runs_remaining');
+      if (stored === null) {
+        localStorage.setItem('app_runs_remaining', '1');
+        return 1;
+      }
+      return parseInt(stored, 10);
+    }
+
+    function isProUser() {
+      return localStorage.getItem('app_is_pro') === 'true';
+    }
+
+    function updateCreditUI() {
+      const badgeText = document.getElementById('runCounterText');
+      const statusDot = document.getElementById('statusDot');
+      
+      if (isProUser()) {
+        badgeText.textContent = 'Pro Unlimited Access';
+        badgeText.classList.add('text-indigo-400');
+        statusDot.className = 'w-2 h-2 rounded-full bg-indigo-400 animate-pulse';
+      } else {
+        const remaining = getRunsRemaining();
+        badgeText.textContent = `Free Runs: ${remaining} left`;
+        if (remaining <= 0) {
+          statusDot.className = 'w-2 h-2 rounded-full bg-rose-500';
+        } else {
+          statusDot.className = 'w-2 h-2 rounded-full bg-emerald-400 animate-pulse';
+        }
+      }
+    }
+
+    function checkAndConsumeCredit() {
+      if (isProUser()) return true;
+      let remaining = getRunsRemaining();
+      if (remaining > 0) {
+        remaining--;
+        localStorage.setItem('app_runs_remaining', remaining.toString());
+        updateCreditUI();
+        return true;
+      } else {
+        openPaywallModal();
+        return false;
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function activatePromo() {
+      const input = document.getElementById('promoCodeInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMsg');
+      if (input === 'PRO5' || input === 'PRO20') {
+        localStorage.setItem('app_is_pro', 'true');
+        updateCreditUI();
+        msg.textContent = 'PRO access unlocked! Enjoy unlimited runs.';
+        msg.className = 'text-[11px] text-center mt-2 font-bold text-emerald-400';
+        msg.classList.remove('hidden');
+        setTimeout(() => {
+          closePaywallModal();
+          showToast('PRO Access Activated!', 'success');
+        }, 1200);
+      } else {
+        msg.textContent = 'Invalid access code. Use PRO5 or PRO20.';
+        msg.className = 'text-[11px] text-center mt-2 font-bold text-rose-400';
+        msg.classList.remove('hidden');
+      }
+    }
+
+    // Context Sanitizer Functions
+    function cleanContext() {
+      let raw = document.getElementById('rawContextInput').value;
+      if (!raw) {
+        showToast('Please enter raw context text first.', 'error');
+        return;
+      }
+
+      const stripAnsi = document.getElementById('optStripAnsi').checked;
+      const normalizeSpaces = document.getElementById('optNormalizeSpaces').checked;
+      const stripHtml = document.getElementById('optStripHtml').checked;
+
+      if (stripAnsi) {
+        // Strip ANSI control sequences
+        raw = raw.replace(/\x1B\[[0-?]*[ -/]*[@-~]/g, '');
+      }
+      if (stripHtml) {
+        // Strip HTML tags
+        raw = raw.replace(/<[^>]*>?/gm, '');
+      }
+      if (normalizeSpaces) {
+        // Normalize repetitive spaces & blank line padding
+        raw = raw.replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n/g, '\n\n');
+      }
+
+      document.getElementById('rawContextInput').value = raw.trim();
+      calculateMetrics();
+      showToast('Context sanitized successfully!', 'success');
+    }
+
+    // Main Prompt Process Engine
+    function processPrompt() {
+      if (!checkAndConsumeCredit()) return;
+
+      const systemInst = document.getElementById('systemPrompt').value.trim();
+      let userTemplate = document.getElementById('userPrompt').value;
+      const rawContext = document.getElementById('rawContextInput').value.trim();
+      const bindingsRaw = document.getElementById('variableBindings').value.trim();
+
+      let bindings = {};
+      if (bindingsRaw) {
+        try {
+          bindings = JSON.parse(bindingsRaw);
+        } catch (e) {
+          showToast('Invalid JSON in Variable Bindings!', 'error');
+          return;
+        }
+      }
+
+      // Automatically attach raw context to context_data variable if present
+      if (rawContext) {
+        bindings['context_data'] = rawContext;
+      }
+
+      // Perform variable substitution: {{variable_name}}
+      let compiledUserPrompt = userTemplate.replace(/\{\{\s*([a-zA-Z0-9_]+)\s*\}\}/g, (match, key) => {
+        if (bindings[key] !== undefined) {
+          return typeof bindings[key] === 'object' ? JSON.stringify(bindings[key], null, 2) : bindings[key];
+        }
+        return match; // Keep unreplaced if missing binding
+      });
+
+      // Format Results
+      processedOutput.raw = (systemInst ? `SYSTEM:
+${systemInst}
+
+` : '') + `USER:
+${compiledUserPrompt}`;
+      
+      // OpenAI Format
+      processedOutput.openai = {
+        messages: []
+      };
+      if (systemInst) {
+        processedOutput.openai.messages.push({ role: 'system', content: systemInst });
+      }
+      processedOutput.openai.messages.push({ role: 'user', content: compiledUserPrompt });
+
+      // Anthropic Format
+      processedOutput.anthropic = {
+        system: systemInst || undefined,
+        messages: [
+          { role: 'user', content: compiledUserPrompt }
+        ]
+      };
+
+      renderTabOutput();
+      calculateMetrics();
+      showToast('Prompt compiled & parameters bound!', 'success');
+    }
+
+    // Switch Tabs
+    function switchOutputTab(tab) {
+      activeTab = tab;
+      ['raw', 'openai', 'anthropic'].forEach(t => {
+        const btn = document.getElementById(`tab${t.charAt(0).toUpperCase() + t.slice(1)}Btn`);
+        if (t === tab) {
+          btn.className = 'px-3 py-1 rounded text-xs font-medium bg-indigo-600 text-white transition-all';
+        } else {
+          btn.className = 'px-3 py-1 rounded text-xs font-medium text-slate-400 hover:text-slate-200 transition-all';
+        }
+      });
+      renderTabOutput();
+    }
+
+    function renderTabOutput() {
+      const display = document.getElementById('outputDisplay');
+      if (!processedOutput.raw) {
+        display.textContent = 'Click "Compile & Process Context" to assemble prompt payload.';
+        return;
+      }
+
+      if (activeTab === 'raw') {
+        display.textContent = processedOutput.raw;
+      } else if (activeTab === 'openai') {
+        display.textContent = JSON.stringify(processedOutput.openai, null, 2);
+      } else if (activeTab === 'anthropic') {
+        display.textContent = JSON.stringify(processedOutput.anthropic, null, 2);
+      }
+    }
+
+    // Metrics & Token Counter
+    function calculateMetrics() {
+      const systemVal = document.getElementById('systemPrompt').value;
+      const userVal = document.getElementById('userPrompt').value;
+      const rawVal = document.getElementById('rawContextInput').value;
+      
+      const totalText = systemVal + ' ' + userVal + ' ' + rawVal;
+      const charCount = totalText.length;
+      
+      // Real heuristic Token estimation (~4 characters per token average)
+      const wordCount = totalText.trim().split(/\s+/).filter(Boolean).length;
+      const estimatedTokens = Math.max(Math.ceil(charCount / 4), Math.ceil(wordCount * 1.3));
+
+      const selectedModel = document.getElementById('modelSelector').value;
+      const rate = MODEL_PRICING[selectedModel] || MODEL_PRICING.gpt4o;
+      const estCost = estimatedTokens * rate;
+
+      document.getElementById('tokenCountVal').textContent = estimatedTokens.toLocaleString();
+      document.getElementById('charCountVal').textContent = charCount.toLocaleString();
+      document.getElementById('costEstVal').textContent = `$${estCost.toFixed(5)}`;
+    }
+
+    // Sample Loader
+    function loadSampleData() {
+      document.getElementById('systemPrompt').value = "You are an elite DevOps bot specializing in log triage and error diagnostics.";
+      document.getElementById('userPrompt').value = "Analyze the log file for service '{{service_name}}' (Version: {{app_version}}).\n\nLog Dump:\n{{context_data}}\n\nList top 3 root causes.";
+      document.getElementById('rawContextInput').value = "\x1b[31m[ERROR] 2025-05-12T14:32:01.002Z - Database pool exhausted in cluster us-east-1\x1b[0m\n<div class='debug'>[DEBUG] Retry attempt 3 failed with timeout 5000ms</div>\n[FATAL] Unhandled promise rejection: Connection terminated unexpectedly.";
+      document.getElementById('variableBindings').value = JSON.stringify({
+        "service_name": "Auth-Gatekeeper",
+        "app_version": "2.4.1-rc3"
+      }, null, 2);
+
+      calculateMetrics();
+      showToast('Sample dev environment loaded!', 'success');
+    }
+
+    function clearAll() {
+      document.getElementById('systemPrompt').value = '';
+      document.getElementById('userPrompt').value = '';
+      document.getElementById('rawContextInput').value = '';
+      document.getElementById('variableBindings').value = '';
+      processedOutput = { raw: '', openai: {}, anthropic: {} };
+      renderTabOutput();
+      calculateMetrics();
+      showToast('Workspace cleared.', 'success');
+    }
+
+    // Utilities: Copy & Download
+    function copyOutputToClipboard() {
+      const text = document.getElementById('outputDisplay').textContent;
+      if (!text || text.startsWith('Click "Compile')) {
+        showToast('Nothing to copy yet.', 'error');
+        return;
+      }
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Copied output to clipboard!', 'success');
+      });
+    }
+
+    function downloadOutput() {
+      const text = document.getElementById('outputDisplay').textContent;
+      if (!text || text.startsWith('Click "Compile')) {
+        showToast('Nothing to download yet.', 'error');
+        return;
+      }
+      const ext = activeTab === 'raw' ? 'txt' : 'json';
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ai-prompt-payload-${Date.now()}.${ext}`;
+      a.click();
+      showToast(`Downloaded ${ext.toUpperCase()} payload file.`, 'success');
+    }
+
+    function showToast(msg, type = 'success') {
+      const toast = document.getElementById('toast');
+      const toastText = document.getElementById('toastText');
+      const toastIcon = document.getElementById('toastIcon');
+
+      toastText.textContent = msg;
+      if (type === 'error') {
+        toastIcon.className = 'fa-solid fa-circle-exclamation text-rose-400 text-base';
+      } else {
+        toastIcon.className = 'fa-solid fa-circle-check text-emerald-400 text-base';
+      }
+
+      toast.classList.remove('opacity-0', 'pointer-events-none');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0', 'pointer-events-none');
+      }, 2500);
+    }
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditUI();
+      calculateMetrics();
+      // Real-time calculation on input change
+      ['systemPrompt', 'userPrompt', 'rawContextInput'].forEach(id => {
+        document.getElementById(id).addEventListener('input', calculateMetrics);
+      });
+    });
+  </script>
+</body>
+</html>

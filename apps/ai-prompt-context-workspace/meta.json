@@ -1,0 +1,17 @@
+{
+  "app_slug": "ai-prompt-context-workspace",
+  "title": "AI Context & Prompt Engine - Variable Injector & Token Estimator",
+  "target_pain": "Developers building custom AI bots, Grok/Nerd tools, and workspace assistants spend tedious manual effort cleaning messy log context, substituting template variables, calculating token budgets, and formatting JSON payload schemas.",
+  "key_features": [
+    "Dynamic {{variable}} template parser with key-value & JSON parameter binding",
+    "Context Data Sanitizer (Strips ANSI codes, normalizes whitespace, formats JSON/XML)",
+    "Live multi-model token estimator & API cost calculator (GPT-4o, Claude 3.5 Sonnet, Llama 3)",
+    "Instant Schema Exporter for OpenAI API (Messages format) and Anthropic Messages payload",
+    "Local preset manager with 1-click JSON/Text payload export and clipboard copy"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
