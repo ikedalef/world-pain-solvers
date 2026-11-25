@@ -1,15 +1,15 @@
 {
   "app_slug": "messy-csv-tsv-cleaner-deduplicator",
   "title": "Messy CSV/TSV Data Cleaner & Deduplicator",
-  "target_pain": "Engineers and data analysts wasting hours manually cleaning messy, misaligned CSV/TSV data, fixing trailing whitespaces, removing duplicate rows, and converting delimiters.",
+  "target_pain": "Manually cleaning messy comma-separated or tab-separated exports, removing duplicate rows, trimming whitespace, fixing casing, and formatting messy data into clean JSON or CSV.",
   "key_features": [
-    "Instant delimiter autodetection (Comma, Tab, Semicolon, Pipe)",
-    "Advanced exact and partial duplicate row removal",
-    "Trimming whitespace, fixing case sensitivity, and null-value replacement",
-    "Real-time transformation preview with instant stats (rows, columns, cleaned counts)",
-    "One-click export to clean CSV, TSV, or JSON formats"
+    "Instant CSV/TSV parsing and validation",
+    "Auto-trim whitespace and normalize headers",
+    "Case normalization (UPPER, lower, Title Case)",
+    "Advanced duplicate row removal (exact or key-based)",
+    "Export to clean CSV, TSV, or formatted JSON"
   ],
-  "category": "Data Transformation & Cleaning",
+  "category": "Data Transformation",
   "pricing_options": [
     "$5 One-Time (Lifetime Access - Early Bird)",
     "$9/month (Pro Unlimited)"
