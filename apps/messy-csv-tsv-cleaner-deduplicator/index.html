@@ -3,136 +3,146 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Messy CSV/TSV Data Cleaner & Deduplicator</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    colors: {
-                        slate: {
-                            950: '#020617'
-                        }
-                    }
-                }
-            }
-        }
-    </script>
+    <title>Messy CSV & TSV Data Cleaner & Deduplicator</title>
+    <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
 </head>
-<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans">
+<body class="bg-slate-950 text-slate-100 font-sans min-h-screen flex flex-col">
 
     <!-- Header -->
-    <header class="border-b border-slate-800 bg-slate-900/50 backdrop-blur sticky top-0 z-30">
+    <header class="border-b border-slate-800 bg-slate-950/80 backdrop-blur sticky top-0 z-50">
         <div class="max-w-7xl mx-auto px-4 py-4 flex items-center justify-between">
             <div class="flex items-center space-x-3">
-                <div class="bg-indigo-600 p-2.5 rounded-xl text-white shadow-lg shadow-indigo-500/20">
-                    <i class="fa-solid fa-wand-magic-sparkles text-lg"></i>
+                <div class="bg-emerald-500 text-slate-950 p-2.5 rounded-xl font-black text-xl flex items-center justify-center shadow-lg shadow-emerald-500/20">
+                    <i class="fa-solid fa-broom"></i>
                 </div>
                 <div>
-                    <h1 class="font-bold text-lg text-white leading-tight">DataClean Pro</h1>
-                    <p class="text-xs text-slate-400">Messy CSV & TSV Cleaner, Deduplicator & Formatter</p>
+                    <h1 class="text-lg font-bold tracking-tight text-white">DataClean Pro</h1>
+                    <p class="text-xs text-slate-400">Instant CSV/TSV Sanitizer & Deduplicator</p>
                 </div>
             </div>
+            
             <div class="flex items-center space-x-4">
-                <div id="credit-badge" class="bg-slate-800 border border-slate-700 px-3 py-1.5 rounded-full text-xs font-medium text-slate-300 flex items-center space-x-2">
-                    <i class="fa-solid fa-bolt text-amber-400"></i>
-                    <span>Free Run: <strong id="runs-left-count" class="text-white">1</strong> left</span>
+                <!-- Credit Badge -->
+                <div id="credit-badge" class="bg-slate-900 border border-slate-800 px-3 py-1.5 rounded-full text-xs font-medium flex items-center space-x-2 shadow-inner">
+                    <span class="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" id="credit-dot"></span>
+                    <span class="text-slate-300">Free Run: <strong id="runs-left-count" class="text-white">1</strong> left</span>
                 </div>
-                <button onclick="openModal()" class="bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-600 hover:to-violet-700 text-white px-4 py-2 rounded-lg text-sm font-semibold shadow-md shadow-indigo-500/20 transition">
-                    Unlock Pro
+                <button onclick="openPaywallModal()" class="bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition shadow-lg shadow-emerald-500/10 cursor-pointer">
+                    Upgrade Pro
                 </button>
             </div>
         </div>
     </header>
 
-    <!-- Main Content -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-6 grid grid-cols-1 lg:grid-cols-2 gap-6">
+    <!-- Main Workspace -->
+    <main class="flex-1 max-w-7xl w-full mx-auto p-4 md:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
         
-        <!-- Left Panel: Input & Controls -->
-        <div class="flex flex-col space-y-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col flex-1 shadow-xl">
-                <div class="flex items-center justify-between mb-3">
-                    <label class="text-sm font-semibold text-slate-200 flex items-center space-x-2">
-                        <i class="fa-solid fa-file-lines text-indigo-400"></i>
-                        <span>Raw Input (CSV / TSV)</span>
-                    </label>
-                    <button onclick="loadSampleData()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition">
-                        Load Sample Messy Data
-                    </button>
-                </div>
-                <textarea id="raw-input" class="w-full flex-1 min-h-[220px] bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs text-slate-300 focus:outline-none focus:border-indigo-500 resize-y placeholder:text-slate-600" placeholder="Paste messy CSV or TSV data here...">name, email, role, status
-  John Doe , JOHN@EXAMPLE.com , Admin , active 
-Jane Smith,jane@example.com,user,PENDING
-John Doe , JOHN@EXAMPLE.com , Admin , active 
-  Bob Jones , bob@example.com , manager , ACTIVE</textarea>
-
-                <!-- Cleaning Options -->
-                <div class="mt-4 grid grid-cols-2 gap-3">
-                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                        <input type="checkbox" id="opt-trim" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-indigo-500">
-                        <span>Trim Whitespace</span>
-                    </label>
-                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                        <input type="checkbox" id="opt-dedup" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-indigo-500">
-                        <span>Remove Duplicates</span>
-                    </label>
-                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                        <input type="checkbox" id="opt-lowercase-email" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-indigo-500">
-                        <span>Lowercase Emails</span>
-                    </label>
-                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer bg-slate-950 p-2.5 rounded-lg border border-slate-800">
-                        <input type="checkbox" id="opt-title-headers" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-indigo-500">
-                        <span>Capitalize Headers</span>
-                    </label>
-                </div>
-
-                <div class="mt-4 flex items-center justify-between">
-                    <div class="text-xs text-slate-400" id="input-stats">
-                        Ready to clean
-                    </div>
-                    <button onclick="processData()" class="bg-indigo-600 hover:bg-indigo-500 text-white px-5 py-2.5 rounded-xl font-semibold text-sm shadow-lg shadow-indigo-600/30 transition flex items-center space-x-2">
-                        <i class="fa-solid fa-play text-xs"></i>
-                        <span>Clean & Transform Data</span>
-                    </button>
-                </div>
+        <!-- Left Control Panel & Input -->
+        <div class="lg:col-span-6 flex flex-col space-y-4">
+            <div class="flex items-center justify-between">
+                <label for="raw-input" class="text-sm font-semibold text-slate-300 flex items-center space-x-2">
+                    <i class="fa-solid fa-file-lines text-emerald-400"></i>
+                    <span>Paste Messy CSV / TSV Data</span>
+                </label>
+                <button onclick="loadSampleData()" class="text-xs text-emerald-400 hover:text-emerald-300 underline cursor-pointer">
+                    Load Sample Data
+                </button>
             </div>
-        </div>
 
-        <!-- Right Panel: Output & Results -->
-        <div class="flex flex-col space-y-4">
-            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col flex-1 shadow-xl">
-                <div class="flex items-center justify-between mb-3">
-                    <label class="text-sm font-semibold text-slate-200 flex items-center space-x-2">
-                        <i class="fa-solid fa-square-poll-vertical text-emerald-400"></i>
-                        <span>Cleaned Output</span>
-                    </label>
-                    <div class="flex items-center space-x-2">
-                        <select id="output-format" onchange="processData()" class="bg-slate-950 border border-slate-800 text-xs text-slate-300 rounded-lg px-2.5 py-1 focus:outline-none">
-                            <option value="csv">CSV Format</option>
-                            <option value="json">JSON Array</option>
-                            <option value="tsv">TSV Format</option>
+            <!-- Textarea -->
+            <textarea id="raw-input" placeholder="id, name, email, score&#10;1,  Alice , alice@example.com, 85&#10;2, Bob,bob@example.com,90&#10;1,  Alice , alice@example.com, 85&#10;, , , &#10;3,Charlie,charlie@example.com,75" class="w-full h-48 bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500 focus:ring-1 focus:ring-emerald-500 transition resize-none"></textarea>
+
+            <!-- Transformation Options -->
+            <div class="bg-slate-900/60 border border-slate-800/80 rounded-xl p-4 space-y-3">
+                <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider">Sanitization Rules</h3>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Input Delimiter</label>
+                        <select id="input-delimiter" class="w-auto bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-slate-200">
+                            <option value="auto">Auto-detect</option>
+                            <option value=",">Comma (,)</option>
+                            <option value="\t">Tab (\t)</option>
+                            <option value=";">Semicolon (;)</option>
+                            <option value="|">Pipe (|)</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="text-xs text-slate-400 block mb-1">Output Delimiter</label>
+                        <select id="output-delimiter" class="w-auto bg-slate-900 border border-slate-800 rounded-lg p-2 text-xs text-slate-200">
+                            <option value=",">Comma (,)</option>
+                            <option value="\t">Tab (\t)</option>
+                            <option value=";">Semicolon (;)</option>
+                            <option value="|">Pipe (|)</option>
                         </select>
                     </div>
                 </div>
 
-                <textarea id="raw-output" readonly class="w-full flex-1 min-h-[220px] bg-slate-950 border border-slate-800 rounded-xl p-3 font-mono text-xs text-emerald-400 focus:outline-none resize-y placeholder:text-slate-600" placeholder="Cleaned result will appear here..."></textarea>
+                <div class="space-y-2 pt-2 border-t border-slate-800/60">
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="opt-trim" checked class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0">
+                        <span>Trim extra whitespace from all cell values</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="opt-dedup" checked class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0">
+                        <span>Remove duplicate rows (Exact Match)</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="opt-empty" checked class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0">
+                        <span>Purge empty/blank rows</span>
+                    </label>
+                    <label class="flex items-center space-x-2 text-xs text-slate-300 cursor-pointer">
+                        <input type="checkbox" id="opt-lowercase-headers" class="rounded bg-slate-800 border-slate-700 text-emerald-500 focus:ring-0">
+                        <span>Normalize header row to lowercase snake_case</span>
+                    </label>
+                </div>
+            </div>
 
-                <div class="mt-4 flex items-center justify-between">
-                    <div class="text-xs text-slate-400" id="output-stats">
-                        0 rows processed
-                    </div>
-                    <div class="flex items-center space-x-2">
-                        <button onclick="copyOutput()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5">
-                            <i class="fa-solid fa-copy"></i>
-                            <span>Copy Result</span>
-                        </button>
-                        <button onclick="downloadOutput()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-semibold transition flex items-center space-x-1.5">
-                            <i class="fa-solid fa-download"></i>
-                            <span>Download File</span>
-                        </button>
-                    </div>
+            <!-- Execute Button -->
+            <button onclick="executeClean()" class="w-full bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold py-3 px-4 rounded-xl text-sm transition shadow-lg shadow-emerald-500/20 flex items-center justify-center space-x-2 cursor-pointer">
+                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                <span>Clean & Transform Data</span>
+            </button>
+        </div>
+
+        <!-- Right Output Panel -->
+        <div class="lg:col-span-6 flex flex-col space-y-4">
+            <div class="flex items-center justify-between">
+                <label class="text-sm font-semibold text-slate-300 flex items-center space-x-2">
+                    <i class="fa-solid fa-square-check text-emerald-400"></i>
+                    <span>Cleaned Output</span>
+                </label>
+                <div class="flex items-center space-x-2">
+                    <button onclick="copyOutput()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5 cursor-pointer">
+                        <i class="fa-regular fa-copy"></i>
+                        <span>Copy</span>
+                    </button>
+                    <button onclick="downloadOutput()" class="bg-slate-900 hover:bg-slate-800 border border-slate-800 text-slate-300 text-xs px-3 py-1.5 rounded-lg transition flex items-center space-x-1.5 cursor-pointer">
+                        <i class="fa-solid fa-download"></i>
+                        <span>Download</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Output Box -->
+            <div class="relative flex-1">
+                <textarea id="output-box" readonly placeholder="Cleaned results will appear here..." class="w-full h-80 lg:h-[calc(100%-1rem)] bg-slate-900 border border-slate-800 rounded-xl p-3 text-xs font-mono text-emerald-300 focus:outline-none resize-none"></textarea>
+            </div>
+
+            <!-- Stats Footer -->
+            <div id="stats-box" class="bg-slate-900/40 border border-slate-800/60 rounded-xl p-3 grid grid-cols-3 gap-2 text-center text-xs">
+                <div>
+                    <span class="text-slate-500 block">Rows Processed</span>
+                    <strong id="stat-rows" class="text-slate-200">0</strong>
+                </div>
+                <div>
+                    <span class="text-slate-500 block">Duplicates Removed</span>
+                    <strong id="stat-dupes" class="text-slate-200">0</strong>
+                </div>
+                <div>
+                    <span class="text-slate-500 block">Empty Rows Purged</span>
+                    <strong id="stat-empty" class="text-slate-200">0</strong>
                 </div>
             </div>
         </div>
@@ -141,241 +151,282 @@ John Doe , JOHN@EXAMPLE.com , Admin , active
 
     <!-- Paywall Modal -->
     <div id="paywall-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
-        <div class="bg-slate-900 border border-slate-800 rounded-3xl max-w-md w-full p-6 shadow-2xl relative">
-            <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 space-y-6 shadow-2xl relative">
+            <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white cursor-pointer">
                 <i class="fa-solid fa-xmark text-lg"></i>
             </button>
-            <div class="text-center mb-6">
-                <div class="inline-flex bg-indigo-600/20 text-indigo-400 p-3 rounded-2xl mb-3">
-                    <i class="fa-solid fa-crown text-2xl"></i>
+
+            <div class="text-center space-y-2">
+                <div class="w-12 h-12 bg-emerald-500/10 text-emerald-400 rounded-full flex items-center justify-center mx-auto text-xl">
+                    <i class="fa-solid fa-lock"></i>
                 </div>
-                <h3 class="text-xl font-bold text-white">Unlock Unlimited Runs</h3>
-                <p class="text-xs text-slate-400 mt-1">You've reached your free run limit. Upgrade to continue cleaning messy data instantly.</p>
+                <h2 class="text-xl font-bold text-white">Free Run Exhausted</h2>
+                <p class="text-xs text-slate-400">Upgrade for lifetime unlimited cleanings or enter your access code below.</p>
             </div>
 
-            <div class="space-y-3 mb-6">
-                <div class="bg-slate-950 border border-indigo-500/50 rounded-2xl p-4 flex items-center justify-between cursor-pointer">
-                    <div>
-                        <div class="text-sm font-bold text-white">$5 One-Time</div>
-                        <div class="text-xs text-slate-400">Lifetime Access - Early Bird</div>
-                    </div>
-                    <a href="" class="bg-indigo-600 hover:bg-indigo-500 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">Get $5 Deal</a>
-                </div>
-                <div class="bg-slate-950 border border-slate-800 rounded-2xl p-4 flex items-center justify-between cursor-pointer">
-                    <div>
-                        <div class="text-sm font-bold text-white">$9 / month</div>
-                        <div class="text-xs text-slate-400">Pro Unlimited (Teams)</div>
-                    </div>
-                    <a href="" class="bg-slate-800 hover:bg-slate-700 text-white px-4 py-2 rounded-xl text-xs font-semibold transition">Subscribe</a>
-                </div>
+            <div class="space-y-3">
+                <a href="" class="block bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold p-3 rounded-xl text-center text-sm transition shadow-lg shadow-emerald-500/20">
+                    Get Lifetime Access — $5 Early Bird
+                </a>
+                <a href="" class="block bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold p-3 rounded-xl text-center text-sm transition">
+                    $9/month Pro Unlimited
+                </a>
             </div>
 
-            <div class="border-t border-slate-800 pt-4">
-                <p class="text-xs text-center text-slate-400 mb-2">Have a license or promo code?</p>
+            <div class="border-t border-slate-800 pt-4 space-y-2">
+                <label class="text-xs text-slate-400 block font-medium">Have an activation code?</label>
                 <div class="flex space-x-2">
-                    <input type="text" id="promo-input" placeholder="Enter PRO5" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
-                    <button onclick="applyPromo()" class="bg-slate-800 hover:bg-slate-700 text-slate-200 px-4 py-2 rounded-xl text-xs font-semibold transition">Apply</button>
+                    <input type="text" id="promo-code-input" placeholder="e.g. PRO5" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white uppercase focus:outline-none focus:border-emerald-500">
+                    <button onclick="activateCode()" class="bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold px-4 py-2 rounded-lg text-xs transition cursor-pointer">Activate</button>
                 </div>
+                <p id="promo-msg" class="text-xs text-emerald-400 hidden"></p>
             </div>
         </div>
     </div>
 
-    <!-- JavaScript Logic -->
+    <!-- JavaScript Business Logic -->
     <script>
-        // Initialization & Credit Architecture
-        if (localStorage.getItem('app_runs_remaining') === null) {
-            localStorage.setItem('app_runs_remaining', '1');
-        }
-        if (localStorage.getItem('app_unlimited') === null) {
-            localStorage.setItem('app_unlimited', 'false');
+        // Run Counter Initialization
+        function getRunsRemaining() {
+            let runs = localStorage.getItem('app_runs_remaining');
+            if (runs === null) {
+                runs = 1;
+                localStorage.setItem('app_runs_remaining', runs);
+            }
+            return parseInt(runs, 10);
         }
 
-        updateCreditUI();
+        function setRunsRemaining(val) {
+            localStorage.setItem('app_runs_remaining', val);
+            updateBadge();
+        }
 
-        function updateCreditUI() {
-            const isUnlimited = localStorage.getItem('app_unlimited') === 'true';
-            const runsLeft = parseInt(localStorage.getItem('app_runs_remaining'), 10);
-            const badge = document.getElementById('credit-badge');
+        function updateBadge() {
+            const runs = getRunsRemaining();
+            const countEl = document.getElementById('runs-left-count');
+            const dotEl = document.getElementById('credit-dot');
             
-            if (isUnlimited) {
-                badge.innerHTML = '<i class="fa-solid fa-infinity text-indigo-400"></i><span>Pro: <strong class="text-white">Unlimited</strong></span>';
+            if (runs >= 999999) {
+                countEl.textContent = 'Unlimited (PRO)';
+                dotEl.className = 'w-2 h-2 rounded-full bg-emerald-400 shadow-lg shadow-emerald-400';
             } else {
-                document.getElementById('runs-left-count').innerText = runsLeft;
-            }
-        }
-
-        function loadSampleData() {
-            document.getElementById('raw-input').value = `name, email, role, status\n  John Doe , JOHN@EXAMPLE.com , Admin , active \nJane Smith,jane@example.com,user,PENDING\nJohn Doe , JOHN@EXAMPLE.com , Admin , active \n  Bob Jones , bob@example.com , manager , ACTIVE`;
-            processData();
-        }
-
-        function parseCSVLine(text) {
-            const result = [];
-            let current = '';
-            let inQuotes = false;
-            for (let i = 0; i < text.length; i++) {
-                const char = text[i];
-                if (char === '"') {
-                    inQuotes = !inQuotes;
-                } else if (char === ',' && !inQuotes) {
-                    result.push(current.trim());
-                    current = '';
+                countEl.textContent = runs;
+                if (runs <= 0) {
+                    dotEl.className = 'w-2 h-2 rounded-full bg-rose-500';
                 } else {
-                    current += char;
+                    dotEl.className = 'w-2 h-2 rounded-full bg-emerald-500 animate-pulse';
                 }
             }
-            result.push(current.trim());
-            return result;
         }
 
-        function processData() {
-            const isUnlimited = localStorage.getItem('app_unlimited') === 'true';
-            let runsLeft = parseInt(localStorage.getItem('app_runs_remaining'), 10);
+        // Modal Controls
+        function openPaywallModal() {
+            document.getElementById('paywall-modal').classList.remove('hidden');
+        }
 
-            if (!isUnlimited) {
-                if (runsLeft <= 0) {
-                    openModal();
-                    return;
-                }
-                runsLeft -= 1;
-                localStorage.setItem('app_runs_remaining', runsLeft.toString());
-                updateCreditUI();
+        function closePaywallModal() {
+            document.getElementById('paywall-modal').classList.add('hidden');
+        }
+
+        function activateCode() {
+            const code = document.getElementById('promo-code-input').value.trim().toUpperCase();
+            const msgEl = document.getElementById('promo-msg');
+            if (code === 'PRO5' || code === 'PRO20') {
+                setRunsRemaining(999999);
+                msgEl.textContent = 'Success! Lifetime Pro Unlimited activated.';
+                msgEl.classList.remove('hidden');
+                setTimeout(() => {
+                    closePaywallModal();
+                    msgEl.classList.add('hidden');
+                }, 1500);
+            } else {
+                msgEl.textContent = 'Invalid code. Try PRO5';
+                msgEl.className = 'text-xs text-rose-400';
+                msgEl.classList.remove('hidden');
             }
+        }
 
-            const rawInput = document.getElementById('raw-input').value;
-            const trimOpt = document.getElementById('opt-trim').checked;
-            const dedupOpt = document.getElementById('opt-dedup').checked;
-            const lowerEmailOpt = document.getElementById('opt-lowercase-email').checked;
-            const titleHeadersOpt = document.getElementById('opt-title-headers').checked;
-            const format = document.getElementById('output-format').value;
+        // Sample Data Loader
+        function loadSampleData() {
+            const sample = `id, customer_name, email, company, status\n1,  John Doe , john@example.com, Acme Corp, Active\n2, Jane Smith, jane@example.com, Beta LLC, Pending\n1,  John Doe , john@example.com, Acme Corp, Active\n, , , , \n3, Bob Johnson, bob@example.com, Gamma Inc, Active\n4,  Alice Brown , alice@example.com, Delta Co, Inactive\n2, Jane Smith, jane@example.com, Beta LLC, Pending`;
+            document.getElementById('raw-input').value = sample;
+        }
 
-            if (!rawInput.trim()) {
-                document.getElementById('raw-output').value = '';
-                document.getElementById('input-stats').innerText = 'Empty input';
-                document.getElementById('output-stats').innerText = '0 rows processed';
+        // CSV Parsing Helper (handles quotes properly)
+        function parseCSVLine(text, delimiter) {
+            let row = [];
+            let inQuote = false;
+            let currentVal = '';
+            
+            for (let i = 0; i < text.length; i++) {
+                let char = text[i];
+                let nextChar = text[i+1];
+                
+                if (char === '"') {
+                    if (inQuote && nextChar === '"') {
+                        currentVal += '"';
+                        i++;
+                    } else {
+                        inQuote = !inQuote;
+                    }
+                } else if (char === delimiter && !inQuote) {
+                    row.push(currentVal);
+                    currentVal = '';
+                } else {
+                    currentVal += char;
+                }
+            }
+            row.push(currentVal);
+            return row;
+        }
+
+        // Core Transformation Logic
+        function executeClean() {
+            let runs = getRunsRemaining();
+            if (runs <= 0) {
+                openPaywallModal();
                 return;
             }
 
-            const lines = rawInput.split(/\r?\n/).filter(l => l.trim().length > 0);
-            if (lines.length === 0) return;
+            const rawInput = document.getElementById('raw-input').value;
+            if (!rawInput.trim()) {
+                alert('Please enter or paste some CSV/TSV data first.');
+                return;
+            }
 
-            // Detect delimiter (comma or tab)
-            const delimiter = lines[0].includes('\t') ? '\t' : ',';
+            // Decrement run
+            if (runs < 999999) {
+                setRunsRemaining(runs - 1);
+            }
+
+            const inputDelimOpt = document.getElementById('input-delimiter').value;
+            const outputDelimOpt = document.getElementById('output-delimiter').value;
+            const optTrim = document.getElementById('opt-trim').checked;
+            const optDedup = document.getElementById('opt-dedup').checked;
+            const optEmpty = document.getElementById('opt-empty').checked;
+            const optLowerHeaders = document.getElementById('opt-lowercase-headers').checked;
+
+            let lines = rawInput.split(/\r?\n/);
             
-            // Parse header
-            let headers = lines[0].split(delimiter).map(h => h.trim());
-            if (titleHeadersOpt) {
-                headers = headers.map(h => h.charAt(0).toUpperCase() + h.slice(1).toLowerCase());
-            }
-
-            // Parse rows
-            let rows = [];
-            for (let i = 1; i < lines.length; i++) {
-                let cols = lines[i].split(delimiter).map(c => c.trim());
-                if (trimOpt) {
-                    cols = cols.map(c => c.replace(/^["']|["']$/g, ''));
-                }
+            // Auto-detect delimiter if requested
+            let delimiter = inputDelimOpt;
+            if (delimiter === 'auto') {
+                const firstLine = lines.find(l => l.trim().length > 0) || ',';
+                const commas = (firstLine.match(/,/g) || []).length;
+                const tabs = (firstLine.match(/\t/g) || []).length;
+                const semis = (firstLine.match(/;/g) || []).length;
+                const pipes = (firstLine.match(/\|/g) || []).length;
                 
-                // Apply lowercase to columns matching email
-                if (lowerEmailOpt) {
-                    cols = cols.map((c, idx) => {
-                        if (headers[idx] && headers[idx].toLowerCase().includes('email')) {
-                            return c.toLowerCase();
-                        }
-                        return c;
-                    });
+                let max = Math.max(commas, tabs, semis, pipes);
+                if (max === tabs) delimiter = '\t';
+                else if (max === semis) delimiter = ';';
+                else if (max === pipes) delimiter = '|';
+                else delimiter = ',';
+            } else if (delimiter === '\\t') {
+                delimiter = '\t';
+            }
+
+            let outDelim = outputDelimOpt;
+            if (outDelim === '\\t') outDelim = '\t';
+
+            let initialRowCount = 0;
+            let emptyRowsPurged = 0;
+            let parsedRows = [];
+
+            // Parse lines
+            for (let line of lines) {
+                initialRowCount++;
+                if (!line.trim()) {
+                    if (optEmpty) {
+                        emptyRowsPurged++;
+                        continue;
+                    }
                 }
-                rows.push(cols);
+
+                let cols = parseCSVLine(line, delimiter);
+                
+                // Check if completely empty columns
+                if (optEmpty && cols.every(c => c.trim() === '')) {
+                    emptyRowsPurged++;
+                    continue;
+                }
+
+                if (optTrim) {
+                    cols = cols.map(c => c.trim());
+                }
+
+                parsedRows.push(cols);
             }
 
-            const initialRowCount = rows.length;
-
-            // Deduplicate
-            if (dedupOpt) {
-                const seen = new Set();
-                rows = rows.filter(row => {
-                    const key = row.join('|').toLowerCase();
-                    if (seen.has(key)) return false;
-                    seen.add(key);
-                    return true;
-                });
+            // Handle header lowercase conversion
+            if (optLowerHeaders && parsedRows.length > 0) {
+                parsedRows[0] = parsedRows[0].map(c => c.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, ''));
             }
 
-            const removedCount = initialRowCount - rows.length;
+            // Deduplication
+            let uniqueRows = [];
+            let duplicateCount = 0;
+            let seenRows = new Set();
 
-            // Format output
-            let outputText = '';
-            if (format === 'csv' || format === 'tsv') {
-                const delimChar = format === 'csv' ? ',' : '\t';
-                outputText += headers.join(delimChar) + '\n';
-                rows.forEach(r => {
-                    outputText += r.join(delimChar) + '\n';
-                });
-            } else if (format === 'json') {
-                const jsonArray = rows.map(row => {
-                    let obj = {};
-                    headers.forEach((h, idx) => {
-                        obj[h] = row[idx] !== undefined ? row[idx] : '';
-                    });
-                    return obj;
-                });
-                outputText = JSON.stringify(jsonArray, null, 2);
+            for (let i = 0; i < parsedRows.length; i++) {
+                let row = parsedRows[i];
+                // Keep header always even if duplicate check is on (or check all if desired, usually header is index 0)
+                let rowString = row.join(outDelim);
+                
+                if (optDedup && i > 0 && seenRows.has(rowString)) {
+                    duplicateCount++;
+                } else {
+                    seenRows.add(rowString);
+                    uniqueRows.push(row);
+                }
             }
 
-            document.getElementById('raw-output').value = outputText;
-            document.getElementById('input-stats').innerText = `${initialRowCount} raw rows parsed`;
-            document.getElementById('output-stats').innerText = `${rows.length} valid rows (${removedCount} duplicates removed)`;
+            // Reconstruct output string with proper quoting
+            let finalLines = uniqueRows.map(cols => {
+                return cols.map(col => {
+                    if (col.includes(outDelim) || col.includes('"') || col.includes('\n')) {
+                        return '"' + col.replace(/"/g, '""') + '"';
+                    }
+                    return col;
+                }).join(outDelim);
+            });
+
+            let outputText = finalLines.join('\n');
+            document.getElementById('output-box').value = outputText;
+
+            // Update Stats
+            document.getElementById('stat-rows').textContent = uniqueRows.length;
+            document.getElementById('stat-dupes').textContent = duplicateCount;
+            document.getElementById('stat-empty').textContent = emptyRowsPurged;
         }
 
+        // Copy to Clipboard
         function copyOutput() {
-            const output = document.getElementById('raw-output');
-            output.select();
-            document.execCommand('copy');
-            alert('Copied cleaned output to clipboard!');
+            const outputText = document.getElementById('output-box').value;
+            if (!outputText) return;
+            navigator.clipboard.writeText(outputText).then(() => {
+                alert('Cleaned output copied to clipboard!');
+            });
         }
 
+        // Download Output File
         function downloadOutput() {
-            const output = document.getElementById('raw-output').value;
-            const format = document.getElementById('output-format').value;
-            if (!output) return;
-
-            const extension = format === 'json' ? 'json' : (format === 'tsv' ? 'tsv' : 'csv');
-            const mimeType = format === 'json' ? 'application/json' : 'text/csv';
-
-            const blob = new Blob([output], { type: mimeType });
+            const outputText = document.getElementById('output-box').value;
+            if (!outputText) return;
+            const blob = new Blob([outputText], { type: 'text/csv;charset=utf-8;' });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
-            a.download = `cleaned-data.${extension}`;
+            a.download = 'cleaned_data.csv';
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
             URL.revokeObjectURL(url);
         }
 
-        function openModal() {
-            document.getElementById('paywall-modal').classList.remove('hidden');
-        }
-
-        function closeModal() {
-            document.getElementById('paywall-modal').classList.add('hidden');
-        }
-
-        function applyPromo() {
-            const code = document.getElementById('promo-input').value.trim().toUpperCase();
-            if (code === 'PRO5' || code === 'PRO20') {
-                localStorage.setItem('app_unlimited', 'true');
-                updateCreditUI();
-                closeModal();
-                alert('Success! Lifetime Pro Access unlocked.');
-            } else {
-                alert('Invalid code. Try PRO5');
-            }
-        }
-
-        // Run initial processing on load
+        // Initialize badge on load
         window.onload = function() {
-            processData();
+            updateBadge();
         };
     </script>
 </body>
