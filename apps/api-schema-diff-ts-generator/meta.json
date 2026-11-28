@@ -1,0 +1,17 @@
+{
+  "app_slug": "api-schema-diff-ts-generator",
+  "title": "API Payload Schema & Breaking Change Diff Tool",
+  "target_pain": "Maintaining 3rd party API integrations, detecting unexpected breaking schema changes in API responses, and generating updated TypeScript/Zod schemas automatically without manual friction.",
+  "key_features": [
+    "Instant TypeScript Interface & Zod Schema generation from raw JSON payloads",
+    "Automated Breaking Change Detector comparing V1 vs V2 API payloads",
+    "Standard JSON Schema (Draft-07) exporter for API contract validation",
+    "Real-time nested structure recursive type inference engine",
+    "One-click Export: Copy TypeScript, Zod Schema, or Download JSON diff reports"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

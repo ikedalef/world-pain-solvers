@@ -1,0 +1,719 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>API Payload Schema & Breaking Change Diff Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navbar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-indigo-600 rounded-lg text-white shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-code-compare text-xl"></i>
+        </div>
+        <div>
+          <h1 class="text-lg font-bold text-white leading-tight">APISchemaGuard</h1>
+          <p class="text-xs text-slate-400">TypeScript / Zod Generator & API Diff Checker</p>
+        </div>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <div id="creditBadge" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-indigo-950 text-indigo-300 border border-indigo-800/50 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+          <span id="creditCountText">Free Run: 1 left</span>
+        </div>
+        <button onclick="openPaywall()" class="px-4 py-2 text-xs font-bold bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white rounded-lg shadow-md hover:shadow-indigo-500/25 transition-all">
+          Upgrade to Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 flex flex-col gap-6">
+    
+    <!-- Description & Mode Selector -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900/60 p-4 rounded-xl border border-slate-800">
+      <div>
+        <h2 class="text-base font-semibold text-white">API Schema & Diff Engine</h2>
+        <p class="text-sm text-slate-400">Paste raw JSON payloads to instantly generate TypeScript interfaces, Zod schemas, or detect breaking structural API changes.</p>
+      </div>
+      <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800 self-start md:self-auto">
+        <button id="tabSingleMode" onclick="setMode('single')" class="px-4 py-2 text-xs font-semibold rounded-md transition-all bg-indigo-600 text-white shadow">
+          Payload Schema Generator
+        </button>
+        <button id="tabDiffMode" onclick="setMode('diff')" class="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white rounded-md transition-all">
+          API Breaking Change Diff (V1 vs V2)
+        </button>
+      </div>
+    </div>
+
+    <!-- Input Area -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6" id="inputContainer">
+      
+      <!-- Payload 1 Input -->
+      <div class="flex flex-col gap-2 bg-slate-900/90 rounded-xl border border-slate-800 p-4 flex-1 shadow-inner">
+        <div class="flex items-center justify-between">
+          <label id="labelPayload1" class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i class="fa-solid fa-file-code text-indigo-400"></i> API Response Payload (V1 / Base)
+          </label>
+          <div class="flex items-center gap-2">
+            <button onclick="loadSample('v1')" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium transition">Load Sample</button>
+            <button onclick="clearInput('payload1')" class="text-xs text-slate-500 hover:text-slate-300 transition">Clear</button>
+          </div>
+        </div>
+        <textarea id="payload1" class="w-full h-64 bg-slate-950 font-mono text-xs text-slate-200 p-3 rounded-lg border border-slate-800 focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none resize-none selection:bg-indigo-900" placeholder="Paste JSON response here..."></textarea>
+      </div>
+
+      <!-- Payload 2 Input (Hidden in Single Mode) -->
+      <div id="payload2Container" class="hidden flex-col gap-2 bg-slate-900/90 rounded-xl border border-slate-800 p-4 flex-1 shadow-inner">
+        <div class="flex items-center justify-between">
+          <label class="text-xs font-bold uppercase tracking-wider text-slate-300 flex items-center gap-2">
+            <i class="fa-solid fa-file-code text-purple-400"></i> Updated API Response Payload (V2)
+          </label>
+          <div class="flex items-center gap-2">
+            <button onclick="loadSample('v2')" class="text-xs text-purple-400 hover:text-purple-300 font-medium transition">Load Sample V2</button>
+            <button onclick="clearInput('payload2')" class="text-xs text-slate-500 hover:text-slate-300 transition">Clear</button>
+          </div>
+        </div>
+        <textarea id="payload2" class="w-full h-64 bg-slate-950 font-mono text-xs text-slate-200 p-3 rounded-lg border border-slate-800 focus:border-purple-500 focus:ring-1 focus:ring-purple-500 outline-none resize-none selection:bg-purple-900" placeholder="Paste updated JSON payload to detect breaking changes..."></textarea>
+      </div>
+
+    </div>
+
+    <!-- Primary Action Button -->
+    <div class="flex justify-center my-2">
+      <button onclick="runProcess()" class="px-8 py-3.5 bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm rounded-xl shadow-xl shadow-indigo-600/20 hover:shadow-indigo-500/30 transition-all flex items-center gap-3 transform active:scale-95">
+        <i class="fa-solid fa-bolt text-amber-300"></i>
+        <span id="btnRunText">Generate Schemas & Contracts</span>
+      </button>
+    </div>
+
+    <!-- Output Container -->
+    <div id="outputSection" class="hidden bg-slate-900/90 rounded-xl border border-slate-800 p-4 shadow-xl flex flex-col gap-4">
+      
+      <!-- Output Tabs Header -->
+      <div class="flex flex-wrap items-center justify-between border-b border-slate-800 pb-3 gap-3">
+        <div class="flex bg-slate-950 p-1 rounded-lg border border-slate-800 gap-1">
+          <button id="outTabTS" onclick="setOutputTab('ts')" class="px-3 py-1.5 text-xs font-semibold rounded-md bg-indigo-600 text-white">TypeScript Interfaces</button>
+          <button id="outTabZod" onclick="setOutputTab('zod')" class="px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white rounded-md">Zod Schema</button>
+          <button id="outTabSchema" onclick="setOutputTab('jsonschema')" class="px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white rounded-md">JSON Schema (Draft-07)</button>
+          <button id="outTabDiff" onclick="setOutputTab('diff')" class="px-3 py-1.5 text-xs font-semibold text-slate-400 hover:text-white rounded-md flex items-center gap-1.5">
+            <span>Breaking Change Report</span>
+            <span id="diffBadgeCount" class="px-1.5 py-0.5 rounded-full text-[10px] bg-red-950 text-red-400 border border-red-800 hidden">0</span>
+          </button>
+        </div>
+
+        <!-- Output Actions -->
+        <div class="flex items-center gap-2">
+          <button onclick="copyOutput()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+            <i class="fa-regular fa-copy"></i> Copy Output
+          </button>
+          <button onclick="downloadOutput()" class="px-3 py-1.5 text-xs font-medium bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg border border-slate-700 transition flex items-center gap-1.5">
+            <i class="fa-solid fa-download"></i> Download File
+          </button>
+        </div>
+      </div>
+
+      <!-- Output Display Box -->
+      <div class="relative">
+        <!-- Code View -->
+        <pre id="codeOutput" class="w-full max-h-[480px] overflow-auto bg-slate-950 p-4 rounded-lg font-mono text-xs text-indigo-300 leading-relaxed border border-slate-800 selection:bg-indigo-900 selection:text-white"></pre>
+        
+        <!-- Diff Visualizer View (Hidden by default) -->
+        <div id="diffOutputView" class="hidden max-h-[480px] overflow-auto bg-slate-950 p-4 rounded-lg border border-slate-800 flex flex-col gap-3"></div>
+      </div>
+
+    </div>
+
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative flex flex-col gap-6 transform transition-all">
+      <button onclick="closePaywall()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition text-lg">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 bg-indigo-600/20 text-indigo-400 rounded-xl flex items-center justify-center mx-auto text-2xl border border-indigo-500/30">
+          <i class="fa-solid fa-crown"></i>
+        </div>
+        <h3 class="text-xl font-bold text-white">Upgrade to APISchemaGuard Pro</h3>
+        <p class="text-xs text-slate-400">You've reached your free usage limit. Upgrade to process unlimited payload transformations and breaking change diffs.</p>
+      </div>
+
+      <!-- Pricing Cards -->
+      <div class="grid grid-cols-1 gap-3">
+        <a href="#" onclick="event.preventDefault(); switchProMode();" class="group p-4 bg-slate-950 border border-indigo-500/40 hover:border-indigo-500 rounded-xl flex items-center justify-between transition-all cursor-pointer shadow-lg hover:shadow-indigo-500/10">
+          <div>
+            <div class="flex items-center gap-2">
+              <span class="text-sm font-bold text-white">Lifetime Access</span>
+              <span class="text-[10px] bg-indigo-900/60 text-indigo-300 px-2 py-0.5 rounded-full border border-indigo-700 font-semibold">EARLY BIRD</span>
+            </div>
+            <p class="text-xs text-slate-400 mt-0.5">One-time payment, unlimited schema diffs</p>
+          </div>
+          <div class="text-right">
+            <span class="text-lg font-black text-indigo-400">$5</span>
+            <span class="text-xs text-slate-500 block">once</span>
+          </div>
+        </a>
+
+        <a href="#" onclick="event.preventDefault(); switchProMode();" class="group p-4 bg-slate-950 border border-slate-800 hover:border-purple-500 rounded-xl flex items-center justify-between transition-all cursor-pointer">
+          <div>
+            <span class="text-sm font-bold text-white">Pro Unlimited</span>
+            <p class="text-xs text-slate-400 mt-0.5">Full developer toolkit access</p>
+          </div>
+          <div class="text-right">
+            <span class="text-lg font-black text-purple-400">$9</span>
+            <span class="text-xs text-slate-500 block">/month</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Promo Code Section -->
+      <div class="pt-2 border-t border-slate-800 flex flex-col gap-2">
+        <label class="text-xs text-slate-400 font-medium">Have an Access Promo Code?</label>
+        <div class="flex gap-2">
+          <input id="promoInput" type="text" placeholder="Enter code (e.g. PRO5)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500 uppercase font-mono">
+          <button onclick="applyPromo()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white font-semibold text-xs rounded-lg transition">Apply</button>
+        </div>
+        <p id="promoMessage" class="text-[11px] hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <p>© 2025 APISchemaGuard. Real-time client-side payload parsing & breaking change engine.</p>
+      <div class="flex space-x-4">
+        <a href="#" onclick="openPaywall() text-slate-400 hover:text-white transition">Pricing</a>
+        <a href="#" class="text-slate-400 hover:text-white transition">Privacy</a>
+        <a href="#" class="text-slate-400 hover:text-white transition">Docs</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Application JS Engine -->
+  <script>
+    // State Management
+    let currentMode = 'single'; // 'single' | 'diff'
+    let currentOutputTab = 'ts'; // 'ts' | 'zod' | 'jsonschema' | 'diff'
+    let generatedResults = {
+      ts: '',
+      zod: '',
+      jsonschema: '',
+      diffs: []
+    };
+
+    // Credit & Pro State Initialization
+    function getRunsRemaining() {
+      const saved = localStorage.getItem('app_runs_remaining');
+      if (saved === null) {
+        localStorage.setItem('app_runs_remaining', '1');
+        return 1;
+      }
+      return parseInt(saved, 10);
+    }
+
+    function isProUser() {
+      return localStorage.getItem('app_is_pro') === 'true';
+    }
+
+    function updateCreditUI() {
+      const badgeCount = document.getElementById('creditCountText');
+      if (isProUser()) {
+        badgeCount.innerText = 'PRO UNLIMITED';
+        badgeCount.parentElement.className = 'px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-950 text-emerald-300 border border-emerald-800/50 flex items-center gap-2';
+      } else {
+        const runs = getRunsRemaining();
+        badgeCount.innerText = `Free Run: ${runs} left`;
+      }
+    }
+
+    // Switch Mode UI
+    function setMode(mode) {
+      currentMode = mode;
+      const btnSingle = document.getElementById('tabSingleMode');
+      const btnDiff = document.getElementById('tabDiffMode');
+      const payload2Box = document.getElementById('payload2Container');
+      const btnText = document.getElementById('btnRunText');
+      const inputGrid = document.getElementById('inputContainer');
+
+      if (mode === 'single') {
+        btnSingle.className = 'px-4 py-2 text-xs font-semibold rounded-md transition-all bg-indigo-600 text-white shadow';
+        btnDiff.className = 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white rounded-md transition-all';
+        payload2Box.classList.add('hidden');
+        inputGrid.classList.remove('lg:grid-cols-2');
+        inputGrid.classList.add('grid-cols-1');
+        btnText.innerText = 'Generate Schemas & Contracts';
+      } else {
+        btnDiff.className = 'px-4 py-2 text-xs font-semibold rounded-md transition-all bg-indigo-600 text-white shadow';
+        btnSingle.className = 'px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white rounded-md transition-all';
+        payload2Box.classList.remove('hidden');
+        payload2Box.classList.add('flex');
+        inputGrid.classList.remove('grid-cols-1');
+        inputGrid.classList.add('lg:grid-cols-2');
+        btnText.innerText = 'Detect Breaking Changes & Diffs';
+      }
+    }
+
+    // Input Helpers
+    function clearInput(id) {
+      document.getElementById(id).value = '';
+    }
+
+    function loadSample(version) {
+      const sampleV1 = {
+        "id": "usr_99x82a",
+        "username": "alex_dev",
+        "email": "alex@company.io",
+        "role": "admin",
+        "tier_id": 2,
+        "is_active": true,
+        "settings": {
+          "theme": "dark",
+          "notifications_enabled": true,
+          "preferred_locale": "en-US"
+        },
+        "tags": ["core-team", "billing-admin"],
+        "last_login_timestamp": 1708890000
+      };
+
+      const sampleV2 = {
+        "id": "usr_99x82a",
+        "username": "alex_dev",
+        "email": "alex@company.io",
+        // 'role' field removed (BREAKING!)
+        "user_role": "superadmin", // Field renamed/added
+        "tier_id": "TIER_LEVEL_2", // Type changed from number to string (BREAKING!)
+        "is_active": true,
+        "settings": {
+          "theme": "dark",
+          "notifications_enabled": true
+          // 'preferred_locale' removed (BREAKING!)
+        },
+        "tags": ["core-team", "billing-admin"],
+        "two_factor_auth": true // New field (Non-breaking)
+      };
+
+      if (version === 'v1') {
+        document.getElementById('payload1').value = JSON.stringify(sampleV1, null, 2);
+      } else {
+        document.getElementById('payload2').value = JSON.stringify(sampleV2, null, 2);
+      }
+    }
+
+    // Core Processing & Transformation Engine
+    function runProcess() {
+      if (!isProUser()) {
+        const runs = getRunsRemaining();
+        if (runs <= 0) {
+          openPaywall();
+          return;
+        }
+      }
+
+      const val1 = document.getElementById('payload1').value.trim();
+      if (!val1) {
+        alert('Please paste a valid JSON payload in Payload 1.');
+        return;
+      }
+
+      let parsed1;
+      try {
+        parsed1 = JSON.parse(val1);
+      } catch (err) {
+        alert('Invalid JSON in Payload 1: ' + err.message);
+        return;
+      }
+
+      let parsed2 = null;
+      if (currentMode === 'diff') {
+        const val2 = document.getElementById('payload2').value.trim();
+        if (!val2) {
+          alert('Please paste a valid JSON payload in Payload 2 for API Diffing.');
+          return;
+        }
+        try {
+          parsed2 = JSON.parse(val2);
+        } catch (err) {
+          alert('Invalid JSON in Payload 2: ' + err.message);
+          return;
+        }
+      }
+
+      // Deduct Credit if not pro
+      if (!isProUser()) {
+        const remaining = getRunsRemaining() - 1;
+        localStorage.setItem('app_runs_remaining', Math.max(0, remaining).toString());
+        updateCreditUI();
+      }
+
+      // Transformation Logic
+      generatedResults.ts = generateTypeScript(parsed1);
+      generatedResults.zod = generateZodSchema(parsed1);
+      generatedResults.jsonschema = generateJsonSchemaStandard(parsed1);
+
+      if (currentMode === 'diff' && parsed2) {
+        generatedResults.diffs = computeSchemaDiff(parsed1, parsed2);
+      } else {
+        generatedResults.diffs = [];
+      }
+
+      // Update Diff Badge Count
+      const diffBadge = document.getElementById('diffBadgeCount');
+      if (currentMode === 'diff') {
+        diffBadge.innerText = generatedResults.diffs.length;
+        diffBadge.classList.remove('hidden');
+      } else {
+        diffBadge.classList.add('hidden');
+      }
+
+      // Display Results
+      document.getElementById('outputSection').classList.remove('hidden');
+      if (currentMode === 'diff') {
+        setOutputTab('diff');
+      } else {
+        setOutputTab('ts');
+      }
+    }
+
+    // Type Generator Functions
+    function inferType(val) {
+      if (val === null) return 'null';
+      if (Array.isArray(val)) return 'array';
+      return typeof val;
+    }
+
+    function capitalize(str) {
+      return str.charAt(0).toUpperCase() + str.slice(1);
+    }
+
+    function generateTypeScript(obj, mainInterfaceName = 'ApiResponse') {
+      let interfaces = [];
+
+      function traverse(data, name) {
+        if (data === null || data === undefined) return 'any';
+        const type = inferType(data);
+        if (type === 'string') return 'string';
+        if (type === 'number') return 'number';
+        if (type === 'boolean') return 'boolean';
+        
+        if (type === 'array') {
+          if (data.length === 0) return 'any[]';
+          const elemType = traverse(data[0], name + 'Item');
+          return `${elemType}[]`;
+        }
+        
+        if (type === 'object') {
+          let lines = [];
+          for (const [k, v] of Object.entries(data)) {
+            const validProp = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : `"${k}"`;
+            const childType = traverse(v, name + capitalize(k));
+            lines.push(`  ${validProp}: ${childType};`);
+          }
+          const code = `export interface ${name} {
+${lines.join('
+')}
+}`;
+          interfaces.push(code);
+          return name;
+        }
+        return 'any';
+      }
+
+      traverse(obj, mainInterfaceName);
+      return interfaces.reverse().join('
+
+');
+    }
+
+    function generateZodSchema(data, schemaVarName = 'apiResponseSchema') {
+      function traverseZod(val) {
+        const type = inferType(val);
+        if (val === null) return 'z.null()';
+        if (type === 'string') return 'z.string()';
+        if (type === 'number') return 'z.number()';
+        if (type === 'boolean') return 'z.boolean()';
+        if (type === 'array') {
+          if (val.length === 0) return 'z.array(z.any())';
+          return `z.array(${traverseZod(val[0])})`;
+        }
+        if (type === 'object') {
+          const keys = Object.keys(val);
+          if (keys.length === 0) return 'z.object({})';
+          const props = keys.map(k => {
+            const validProp = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(k) ? k : `"${k}"`;
+            return `  ${validProp}: ${traverseZod(val[k])}`;
+          }).join(',
+');
+          return `z.object({
+${props}
+})`;
+        }
+        return 'z.any()';
+      }
+      return `import { z } from 'zod';
+
+export const ${schemaVarName} = ${traverseZod(data)};
+
+export type ${capitalize(schemaVarName)} = z.infer<typeof ${schemaVarName}>;`;
+    }
+
+    function generateJsonSchemaStandard(data) {
+      function buildSchema(val) {
+        const type = inferType(val);
+        if (type === 'string') return { type: 'string' };
+        if (type === 'number') return { type: Number.isInteger(val) ? 'integer' : 'number' };
+        if (type === 'boolean') return { type: 'boolean' };
+        if (type === 'null') return { type: 'null' };
+        if (type === 'array') {
+          return {
+            type: 'array',
+            items: val.length > 0 ? buildSchema(val[0]) : {}
+          };
+        }
+        if (type === 'object') {
+          const properties = {};
+          const required = Object.keys(val);
+          for (const [k, v] of Object.entries(val)) {
+            properties[k] = buildSchema(v);
+          }
+          return {
+            type: 'object',
+            properties,
+            required
+          };
+        }
+        return {};
+      }
+
+      const schema = {
+        "$schema": "http://json-schema.org/draft-07/schema#",
+        "title": "AutoGeneratedPayloadSchema",
+        ...buildSchema(data)
+      };
+      return JSON.stringify(schema, null, 2);
+    }
+
+    // Recursive Structural Diff Engine
+    function computeSchemaDiff(obj1, obj2, path = '$') {
+      let diffs = [];
+      const type1 = inferType(obj1);
+      const type2 = inferType(obj2);
+
+      if (type1 !== type2) {
+        diffs.push({
+          path,
+          severity: 'BREAKING',
+          message: `Type changed from '${type1}' to '${type2}'`
+        });
+        return diffs;
+      }
+
+      if (type1 === 'object' && obj1 !== null && obj2 !== null) {
+        const keys1 = Object.keys(obj1);
+        const keys2 = Object.keys(obj2);
+
+        // Missing Keys in V2 (BREAKING)
+        for (const key of keys1) {
+          if (!(key in obj2)) {
+            diffs.push({
+              path: `${path}.${key}`,
+              severity: 'BREAKING',
+              message: `Field '${key}' was removed`
+            });
+          } else {
+            diffs = diffs.concat(computeSchemaDiff(obj1[key], obj2[key], `${path}.${key}`));
+          }
+        }
+
+        // Added Keys in V2 (NON-BREAKING)
+        for (const key of keys2) {
+          if (!(key in obj1)) {
+            diffs.push({
+              path: `${path}.${key}`,
+              severity: 'NON-BREAKING',
+              message: `New field '${key}' added`
+            });
+          }
+        }
+      } else if (type1 === 'array') {
+        if (obj1.length > 0 && obj2.length > 0) {
+          diffs = diffs.concat(computeSchemaDiff(obj1[0], obj2[0], `${path}[0]`));
+        }
+      }
+
+      return diffs;
+    }
+
+    // Output View Switcher
+    function setOutputTab(tab) {
+      currentOutputTab = tab;
+      const tabs = ['TS', 'Zod', 'Schema', 'Diff'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(`outTab${t}`);
+        btn.className = 'px-3 py-1.5 text-xs font-semibold rounded-md text-slate-400 hover:text-white';
+      });
+
+      const codeBox = document.getElementById('codeOutput');
+      const diffBox = document.getElementById('diffOutputView');
+
+      if (tab === 'ts') {
+        document.getElementById('outTabTS').className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-indigo-600 text-white';
+        codeBox.classList.remove('hidden');
+        diffBox.classList.add('hidden');
+        codeBox.textContent = generatedResults.ts;
+      } else if (tab === 'zod') {
+        document.getElementById('outTabZod').className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-purple-600 text-white';
+        codeBox.classList.remove('hidden');
+        diffBox.classList.add('hidden');
+        codeBox.textContent = generatedResults.zod;
+      } else if (tab === 'jsonschema') {
+        document.getElementById('outTabSchema').className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-blue-600 text-white';
+        codeBox.classList.remove('hidden');
+        diffBox.classList.add('hidden');
+        codeBox.textContent = generatedResults.jsonschema;
+      } else if (tab === 'diff') {
+        document.getElementById('outTabDiff').className = 'px-3 py-1.5 text-xs font-semibold rounded-md bg-amber-600 text-white';
+        codeBox.classList.add('hidden');
+        diffBox.classList.remove('hidden');
+        renderDiffVisualizer(generatedResults.diffs);
+      }
+    }
+
+    function renderDiffVisualizer(diffs) {
+      const container = document.getElementById('diffOutputView');
+      if (!diffs || diffs.length === 0) {
+        container.innerHTML = `
+          <div class="py-12 text-center text-slate-400 space-y-2">
+            <i class="fa-solid fa-circle-check text-3xl text-emerald-500"></i>
+            <p class="text-sm font-semibold text-white">No Schema Breaking Changes Detected</p>
+            <p class="text-xs text-slate-500">Payload V2 structure is fully backward-compatible with Payload V1.</p>
+          </div>
+        `;
+        return;
+      }
+
+      let html = '<div class="space-y-2">';
+      diffs.forEach(item => {
+        const isBreaking = item.severity === 'BREAKING';
+        html += `
+          <div class="p-3 rounded-lg border ${isBreaking ? 'border-red-900/60 bg-red-950/20' : 'border-emerald-900/60 bg-emerald-950/20'} flex items-start justify-between gap-4">
+            <div class="flex items-start gap-3">
+              <span class="mt-0.5 px-2 py-0.5 rounded text-[10px] font-bold ${isBreaking ? 'bg-red-600 text-white' : 'bg-emerald-600 text-white'}">
+                ${item.severity}
+              </span>
+              <div>
+                <code class="text-xs font-mono font-bold text-slate-200">${item.path}</code>
+                <p class="text-xs text-slate-400 mt-0.5">${item.message}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      });
+      html += '</div>';
+      container.innerHTML = html;
+    }
+
+    // Copy and Download Helpers
+    function copyOutput() {
+      let textToCopy = '';
+      if (currentOutputTab === 'ts') textToCopy = generatedResults.ts;
+      else if (currentOutputTab === 'zod') textToCopy = generatedResults.zod;
+      else if (currentOutputTab === 'jsonschema') textToCopy = generatedResults.jsonschema;
+      else if (currentOutputTab === 'diff') textToCopy = JSON.stringify(generatedResults.diffs, null, 2);
+
+      if (!textToCopy) return;
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        alert('Copied to clipboard successfully!');
+      });
+    }
+
+    function downloadOutput() {
+      let content = '';
+      let filename = 'api-contract';
+      if (currentOutputTab === 'ts') {
+        content = generatedResults.ts;
+        filename = 'api-schema.ts';
+      } else if (currentOutputTab === 'zod') {
+        content = generatedResults.zod;
+        filename = 'api-schema.zod.ts';
+      } else if (currentOutputTab === 'jsonschema') {
+        content = generatedResults.jsonschema;
+        filename = 'api-schema.json';
+      } else if (currentOutputTab === 'diff') {
+        content = JSON.stringify(generatedResults.diffs, null, 2);
+        filename = 'api-breaking-changes.json';
+      }
+
+      if (!content) return;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    // Paywall & Promo Code System
+    function openPaywall() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywall() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function switchProMode() {
+      window.location.href = '#';
+    }
+
+    function applyPromo() {
+      const input = document.getElementById('promoInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMessage');
+      if (input === 'PRO5' || input === 'PRO20') {
+        localStorage.setItem('app_is_pro', 'true');
+        msg.innerText = 'Promo code applied successfully! Pro mode unlocked.';
+        msg.className = 'text-[11px] text-emerald-400 font-semibold';
+        msg.classList.remove('hidden');
+        updateCreditUI();
+        setTimeout(() => {
+          closePaywall();
+        }, 1200);
+      } else {
+        msg.innerText = 'Invalid promo code. Use PRO5 or PRO20.';
+        msg.className = 'text-[11px] text-red-400 font-semibold';
+        msg.classList.remove('hidden');
+      }
+    }
+
+    // Initial Load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditUI();
+    });
+  </script>
+</body>
+</html>
