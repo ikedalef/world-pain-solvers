@@ -1,0 +1,18 @@
+{
+  "app_slug": "ai-tone-defluffer",
+  "title": "AI Fluff & Sycophancy Stripper | Clean Technical Output Normalizer",
+  "target_pain": "Overly enthusiastic AI outputs, sycophantic preambles ('Certainly! Here is...'), hyper-inflated buzzwords ('revolutionary', 'delve', 'tapestry'), and relentless exclamation marks that ruin professional documentation and emails.",
+  "key_features": [
+    "Instant Client-Side Regex & Rule-Based NLP Sanitizer",
+    "Removes conversational AI preambles, apologies & generic disclaimers",
+    "Neutralizes hyperbole, robotic buzzwords, and synthetic cheerfulness",
+    "Smart punctuation de-escalator and emoji stripper",
+    "Live enthusiasm reduction metric, token savings calculator, and diff view",
+    "1-Click Copy and Markdown/Text Export"
+  ],
+  "category": "Developer Tools & Productivity",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
