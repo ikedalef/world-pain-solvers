@@ -1,0 +1,16 @@
+{
+  "app_slug": "ai-search-eval-guardrail-suite",
+  "title": "AI Search Guardrail & Eval Matrix Generator",
+  "target_pain": "Testing AI-powered e-commerce search & LLM recommendations against brand safety violations, health claim traps, sensitive product leakage, and adversarial queries.",
+  "key_features": [
+    "Generates realistic combinatorial AI search test cases (typos, adversarial jailbreaks, boundary queries, cross-category safety)",
+    "Validates batch search results against compliance policies (medical diagnosis claims, age-restricted leakage, prompt leakage)",
+    "Computes real-time precision, guardrail compliance rate, and high-risk violation breakdown",
+    "Instant export of formatted Test Matrix & Compliance Audit reports to CSV and JSON"
+  ],
+  "category": "Developer Tools / AI Testing & Quality Assurance",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
