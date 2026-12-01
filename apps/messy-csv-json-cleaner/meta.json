@@ -1,0 +1,17 @@
+{
+  "app_slug": "messy-csv-json-cleaner",
+  "title": "Messy CSV & JSON Data Cleaner & Deduplicator",
+  "target_pain": "Engineers and data analysts wasting hours manually cleaning messy CSV, TSV, or JSON exports, fixing quotes, trimming whitespace, and deduplicating rows.",
+  "key_features": [
+    "Instant client-side CSV/TSV/JSON parsing and normalization",
+    "Smart duplicate row detection & removal by unique keys",
+    "Auto-trim whitespace, fix mismatched quotes, and remove blank rows",
+    "One-click export to clean CSV, JSON, or TSV formats",
+    "Secure local processing with zero data uploaded to servers"
+  ],
+  "category": "Data Transformation",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
