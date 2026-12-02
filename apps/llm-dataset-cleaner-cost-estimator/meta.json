@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-dataset-cleaner-cost-estimator",
+  "title": "LLM Dataset Cleaner, JSONL Converter & Token Cost Estimator",
+  "target_pain": "AI developers and data teams spend hours manually cleaning dirty web scrapes, decoding HTML entities, removing duplicate text logs, and calculating exact LLM API or fine-tuning costs before training.",
+  "key_features": [
+    "Instant dirty text/HTML decoding & tag stripping (handles entities like &#x2F; and <p> tags)",
+    "Automatic deduplication, whitespace normalizer, and line filter engine",
+    "One-click export to OpenAI Fine-Tuning JSONL, Chat Messages JSONL, Clean CSV, or TXT",
+    "Real-time BPE/token estimator with exact cost matrix for GPT-4o, GPT-4o-mini, Claude 3.5 Sonnet, and Llama fine-tuning",
+    "Client-side instant processing for 100% data privacy (zero backend upload)"
+  ],
+  "category": "Developer Tools & AI Data Pipeline",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LLM Dataset Cleaner & Token Cost Estimator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#ecfeff',
+              400: '#22d3ee',
+              500: '#06b6d4',
+              600: '#0891b2',
+              900: '#164e63',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans antialiased flex flex-col justify-between">
+
+  <!-- Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-brand-500/10 border border-brand-500/30 rounded-lg text-brand-400 font-bold text-xl">
+          ⚡ DataClean AI
+        </div>
+        <span class="hidden sm:inline-block text-xs bg-slate-800 text-slate-400 border border-slate-700 px-2.5 py-1 rounded-full">
+          LLM & Fine-Tuning Prep Tool
+        </span>
+      </div>
+      
+      <div class="flex items-center space-x-4">
+        <div id="creditBadge" class="bg-slate-800 text-brand-400 text-xs font-semibold px-3 py-1.5 rounded-full border border-brand-500/30 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Free Runs: <strong id="runsLeft">1</strong> left</span>
+        </div>
+        <button onclick="openPaywallModal()" class="bg-gradient-to-r from-brand-500 to-cyan-500 hover:from-brand-600 hover:to-cyan-600 text-slate-950 font-bold text-xs px-4 py-2 rounded-lg transition-all transform active:scale-95">
+          Upgrade to Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-grow w-full space-y-6">
+    
+    <!-- Description Banner -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-6 relative overflow-hidden">
+      <div class="absolute -right-10 -bottom-10 w-48 h-48 bg-brand-500/5 rounded-full blur-3xl pointer-events-none"></div>
+      <h1 class="text-2xl font-extrabold text-white mb-2">
+        Clean Dirty Unstructured Data & Estimate LLM Fine-Tuning Costs
+      </h1>
+      <p class="text-slate-400 text-sm max-w-3xl leading-relaxed">
+        Paste raw web-scraped logs, HackerNews/Reddit dumps, messy CSVs, or unformatted text. Sanitize HTML entities (e.g. <code class="text-brand-400">&amp;#x2F;</code>), remove duplicate lines, strip HTML tags, and convert directly into fine-tuning JSONL format while tracking real API token costs.
+      </p>
+    </div>
+
+    <!-- Processing Controls Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Left Column: Input Data & Configuration -->
+      <div class="lg:col-span-6 space-y-4 flex flex-col">
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-grow flex flex-col space-y-4">
+          <div class="flex items-center justify-between">
+            <label for="rawInput" class="text-xs font-bold uppercase tracking-wider text-slate-400">
+              Raw Input Data (HTML, Web Scrape, CSV, JSON, Logs)
+            </label>
+            <button onclick="loadSampleData()" class="text-xs text-brand-400 hover:underline font-medium">
+              Load Sample Dirty Data
+            </button>
+          </div>
+          <textarea id="rawInput" class="w-full flex-grow h-72 bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:ring-1 focus:ring-brand-500 focus:border-brand-500 outline-none resize-y placeholder-slate-600" placeholder="Paste dirty text, JSON, web scrapes, or multi-line logs here..."></textarea>
+          
+          <!-- Cleaning Settings -->
+          <div class="border-t border-slate-800 pt-4 space-y-3">
+            <span class="text-xs font-semibold text-slate-300 block">Cleaning Options</span>
+            <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="optDecodeEntities" checked class="rounded border-slate-700 text-brand-500 focus:ring-brand-500 bg-slate-950">
+                <span>Decode HTML Entities</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="optStripHTML" checked class="rounded border-slate-700 text-brand-500 focus:ring-brand-500 bg-slate-950">
+                <span>Strip HTML Tags</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="optDeduplicate" checked class="rounded border-slate-700 text-brand-500 focus:ring-brand-500 bg-slate-950">
+                <span>Deduplicate Lines</span>
+              </label>
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input type="checkbox" id="optTrim" checked class="rounded border-slate-700 text-brand-500 focus:ring-brand-500 bg-slate-950">
+                <span>Trim Whitespace</span>
+              </label>
+            </div>
+
+            <!-- Format Selection -->
+            <div class="pt-2 flex items-center justify-between gap-4">
+              <div class="flex-1">
+                <label for="outputFormat" class="text-xs font-semibold text-slate-400 block mb-1">Target Export Format</label>
+                <select id="outputFormat" class="w-full bg-slate-950 border border-slate-800 text-slate-200 text-xs rounded-lg p-2 focus:ring-brand-500 focus:border-brand-500">
+                  <option value="jsonl_prompt_completion">OpenAI Fine-Tuning JSONL (Prompt / Completion)</option>
+                  <option value="jsonl_chat">OpenAI Fine-Tuning JSONL (Chat Messages)</option>
+                  <option value="clean_txt">Sanitized Plain Text (.txt)</option>
+                  <option value="clean_csv">Cleaned Single-Column CSV</option>
+                </select>
+              </div>
+              <div class="pt-5">
+                <button onclick="processData()" class="w-full bg-brand-500 hover:bg-brand-600 text-slate-950 font-bold text-sm px-6 py-2 rounded-lg transition-all transform active:scale-95 shadow-lg shadow-brand-500/10 flex items-center gap-2">
+                  <span>Execute Clean</span>
+                  <span>⚡</span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Processed Output & Real-time Metrics -->
+      <div class="lg:col-span-6 space-y-4 flex flex-col">
+        
+        <!-- Output Box -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-grow flex flex-col space-y-3">
+          <div class="flex items-center justify-between">
+            <label for="cleanedOutput" class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-2">
+              <span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+              Cleaned Export Ready Output
+            </label>
+            <div class="flex items-center gap-2">
+              <button onclick="copyToClipboard()" class="text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 px-3 py-1 rounded transition">
+                📋 Copy
+              </button>
+              <button onclick="downloadOutput()" class="text-xs bg-brand-500/20 hover:bg-brand-500/30 border border-brand-500/40 text-brand-300 px-3 py-1 rounded font-medium transition">
+                💾 Download
+              </button>
+            </div>
+          </div>
+          <textarea id="cleanedOutput" readonly class="w-full flex-grow h-72 bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-300 focus:ring-0 outline-none resize-y placeholder-slate-700" placeholder="Processed data will appear here immediately after execution..."></textarea>
+        </div>
+
+        <!-- Token & Cost Metrics Panel -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 space-y-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Cost & Token Estimation</h3>
+          
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Raw Line Count</span>
+              <span id="statRawLines" class="text-base font-extrabold text-slate-200">0</span>
+            </div>
+            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Clean Lines</span>
+              <span id="statCleanLines" class="text-base font-extrabold text-emerald-400">0</span>
+            </div>
+            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Est. Tokens</span>
+              <span id="statTokens" class="text-base font-extrabold text-brand-400">0</span>
+            </div>
+            <div class="bg-slate-950 p-2.5 rounded-lg border border-slate-800 text-center">
+              <span class="text-[10px] uppercase font-bold text-slate-500 block">Dedupe Rate</span>
+              <span id="statDedupeRate" class="text-base font-extrabold text-purple-400">0%</span>
+            </div>
+          </div>
+
+          <!-- Detailed Pricing Breakdown Table -->
+          <div class="border-t border-slate-800 pt-3 text-xs space-y-1.5">
+            <div class="flex justify-between items-center text-slate-400 font-medium border-b border-slate-800/60 pb-1 text-[11px]">
+              <span>Model Target</span>
+              <span>Estimated Cost / Pass</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span>GPT-4o Input:</span>
+              <span id="costGpt4o" class="font-mono font-bold text-slate-100">$0.0000</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-cyan-400"></span>GPT-4o-mini Input:</span>
+              <span id="costGpt4oMini" class="font-mono font-bold text-slate-100">$0.0000</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span>Claude 3.5 Sonnet Input:</span>
+              <span id="costClaudeSonnet" class="font-mono font-bold text-slate-100">$0.0000</span>
+            </div>
+            <div class="flex justify-between items-center text-slate-300">
+              <span class="flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-purple-400"></span>GPT-4o Fine-Tuning Training:</span>
+              <span id="costFineTuneGpt4o" class="font-mono font-bold text-purple-300">$0.0000</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-800 bg-slate-900 text-slate-500 py-4 text-center text-xs">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <p>© DataClean AI — Client-Side Fast Data Processing Engine</p>
+      <p class="flex items-center gap-4">
+        <a href="#" onclick="openPaywallModal(); return false;" class="hover:text-brand-400 transition">Pricing & Lifetime Pass</a>
+        <a href="https://stripe.com" target="_blank" rel="noopener" class="hover:text-slate-400 transition">Secure Stripe Checkout</a>
+      </p>
+    </div>
+  </footer>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative space-y-6">
+      
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-300 text-lg font-bold">
+        ✕
+      </button>
+
+      <div class="text-center space-y-2">
+        <div class="inline-flex p-3 bg-brand-500/10 border border-brand-500/30 rounded-2xl text-brand-400 text-2xl font-bold mb-1">
+          🚀 Upgrade to Pro
+        </div>
+        <h2 class="text-xl font-extrabold text-white">You've Reached Your Free Limit</h2>
+        <p class="text-xs text-slate-400">
+          Unlock unlimited dataset conversions, token estimations, and JSONL exports forever.
+        </p>
+      </div>
+
+      <div class="space-y-3">
+        <!-- Option 1: Lifetime -->
+        <a href="https://stripe.com" target="_blank" class="block p-4 rounded-xl border border-brand-500/50 bg-brand-500/5 hover:bg-brand-500/10 transition group">
+          <div class="flex justify-between items-center">
+            <div>
+              <span class="text-xs uppercase font-bold text-brand-400 tracking-wider block">Best Value</span>
+              <span class="text-sm font-bold text-white">$5 One-Time Access</span>
+            </div>
+            <span class="text-xs bg-brand-500 text-slate-950 font-bold px-2.5 py-1 rounded-md group-hover:scale-105 transition">Buy Lifetime</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Lifetime unlimited dataset transformations & exports.</p>
+        </a>
+
+        <!-- Option 2: Monthly -->
+        <a href="https://stripe.com" target="_blank" class="block p-4 rounded-xl border border-slate-800 bg-slate-950 hover:border-slate-700 transition group">
+          <div class="flex justify-between items-center">
+            <div>
+              <span class="text-sm font-bold text-slate-200">$9 / month</span>
+            </div>
+            <span class="text-xs bg-slate-800 text-slate-300 font-bold px-2.5 py-1 rounded-md border border-slate-700 group-hover:scale-105 transition">Subscribe</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-1">Pro tier access for high-volume data engineering teams.</p>
+        </a>
+      </div>
+
+      <!-- Promo Code Activation Form -->
+      <div class="border-t border-slate-800 pt-4 space-y-2">
+        <label for="promoInput" class="text-xs font-semibold text-slate-400 block">Already have a License or Promo Code?</label>
+        <div class="flex gap-2">
+          <input type="text" id="promoInput" placeholder="Enter code (e.g. PRO5)" class="flex-grow bg-slate-950 border border-slate-800 text-xs text-slate-200 px-3 py-2 rounded-lg focus:ring-1 focus:ring-brand-500 focus:border-brand-500 outline-none uppercase">
+          <button onclick="activateCode()" class="bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold px-4 py-2 rounded-lg transition">
+            Activate
+          </button>
+        </div>
+        <p id="promoMessage" class="text-[11px] font-medium hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Application JavaScript Logic -->
+  <script>
+    // LocalStorage Credit System Setup
+    const STORAGE_KEY = 'app_runs_remaining';
+    
+    function getRunsRemaining() {
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function updateCreditUI() {
+      const remaining = getRunsRemaining();
+      const badgeElem = document.getElementById('runsLeft');
+      if (badgeElem) {
+        badgeElem.textContent = remaining > 900 ? 'PRO (Unlimited)' : remaining;
+      }
+    }
+
+    function consumeCredit() {
+      const remaining = getRunsRemaining();
+      if (remaining > 900) return true; // Unlimited
+      if (remaining <= 0) {
+        openPaywallModal();
+        return false;
+      }
+      localStorage.setItem(STORAGE_KEY, (remaining - 1).toString());
+      updateCreditUI();
+      return true;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function activateCode() {
+      const input = document.getElementById('promoInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMessage');
+      if (input === 'PRO5' || input === 'PRO20') {
+        localStorage.setItem(STORAGE_KEY, '99999');
+        updateCreditUI();
+        msg.textContent = '✅ Pro Lifetime Access activated successfully!';
+        msg.className = 'text-[11px] font-medium text-emerald-400 block';
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        msg.textContent = '❌ Invalid code. Use code PRO5 or PRO20.';
+        msg.className = 'text-[11px] font-medium text-rose-400 block';
+      }
+    }
+
+    // HTML Entity Decoder using DOMParser
+    function decodeHtmlEntities(str) {
+      if (!str) return '';
+      const doc = new DOMParser().parseFromString(str, 'text/html');
+      return doc.body.textContent || "";
+    }
+
+    // Sample Dirty Data Loader
+    function loadSampleData() {
+      const sample = `Ask HN: Do AI companies want an AI pause&#x2F;slowdown for selfish reasons?<p>In particular, a pause&#x2F;slowdown would reduce their expenses and allow them to be profitable.<p>So do you think this is just about profits and lit
+Ask HN: Do AI companies want an AI pause&#x2F;slowdown for selfish reasons?<p>In particular, a pause&#x2F;slowdown would reduce their expenses and allow them to be profitable.<p>So do you think this is just about profits and lit
+Ask HN: Benefits of Datacenters in Space<p>The discussions around the space based datacenters always focuses on cost, practicality and environmental concerns.<p>I was wondering what kind of use
+<div class="comment">Building high performance ML pipelines requires clean JSONL inputs &amp; fast tokenization checks.</div>
+<div class="comment">Building high performance ML pipelines requires clean JSONL inputs &amp; fast tokenization checks.</div>`;
+      document.getElementById('rawInput').value = sample;
+    }
+
+    // Real Business Logic: Data Transformation & Cleaning
+    function processData() {
+      const rawText = document.getElementById('rawInput').value;
+      if (!rawText.trim()) {
+        alert('Please paste some text or dirty data to clean.');
+        return;
+      }
+
+      // Check and consume credits
+      const runs = getRunsRemaining();
+      if (runs <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      const canProceed = consumeCredit();
+      if (!canProceed) return;
+
+      const optDecode = document.getElementById('optDecodeEntities').checked;
+      const optStrip = document.getElementById('optStripHTML').checked;
+      const optDedupe = document.getElementById('optDeduplicate').checked;
+      const optTrim = document.getElementById('optTrim').checked;
+      const format = document.getElementById('outputFormat').value;
+
+      let lines = rawText.split(/\r?\n/);
+      const totalRawLines = lines.length;
+
+      let processedLines = [];
+      let seen = new Set();
+
+      for (let line of lines) {
+        let processed = line;
+
+        if (optTrim) {
+          processed = processed.trim();
+        }
+
+        if (!processed) continue;
+
+        if (optDecode) {
+          processed = decodeHtmlEntities(processed);
+        }
+
+        if (optStrip) {
+          processed = processed.replace(/<[^>]*>?/gm, ' ');
+        }
+
+        if (optTrim) {
+          processed = processed.replace(/\s+/g, ' ').trim();
+        }
+
+        if (!processed) continue;
+
+        if (optDedupe) {
+          if (seen.has(processed)) {
+            continue;
+          }
+          seen.add(processed);
+        }
+
+        processedLines.push(processed);
+      }
+
+      // Format Conversion
+      let outputString = '';
+      if (format === 'jsonl_prompt_completion') {
+        outputString = processedLines.map(text => {
+          return JSON.stringify({
+            prompt: text,
+            completion: ""
+          });
+        }).join('\n');
+      } else if (format === 'jsonl_chat') {
+        outputString = processedLines.map(text => {
+          return JSON.stringify({
+            messages: [
+              { role: "user", content: text },
+              { role: "assistant", content: "" }
+            ]
+          });
+        }).join('\n');
+      } else if (format === 'clean_csv') {
+        outputString = '"text"\n' + processedLines.map(t => `"${t.replace(/"/g, '""')}"`).join('\n');
+      } else {
+        // Plain text
+        outputString = processedLines.join('\n');
+      }
+
+      document.getElementById('cleanedOutput').value = outputString;
+
+      // Calculate Metrics & Cost Estimation
+      const cleanLineCount = processedLines.length;
+      const rawCharCount = rawText.length;
+      const cleanCharCount = outputString.length;
+
+      // Token Approximation: 1 token ≈ 3.8 characters for English/Code BPE tokenizers
+      const estimatedTokens = Math.ceil(cleanCharCount / 3.8);
+
+      const dedupeRate = totalRawLines > 0 
+        ? Math.round(((totalRawLines - cleanLineCount) / totalRawLines) * 100) 
+        : 0;
+
+      // Update Stats UI
+      document.getElementById('statRawLines').textContent = totalRawLines.toLocaleString();
+      document.getElementById('statCleanLines').textContent = cleanLineCount.toLocaleString();
+      document.getElementById('statTokens').textContent = estimatedTokens.toLocaleString();
+      document.getElementById('statDedupeRate').textContent = `${Math.max(0, dedupeRate)}%`;
+
+      // Calculate Model Costs (per 1,000,000 tokens pricing standard)
+      // GPT-4o input: $2.50 / 1M tokens
+      // GPT-4o-mini input: $0.15 / 1M tokens
+      // Claude 3.5 Sonnet input: $3.00 / 1M tokens
+      // GPT-4o Fine-Tuning Training: $25.00 / 1M tokens
+      const costGpt4o = (estimatedTokens / 1000000) * 2.50;
+      const costGpt4oMini = (estimatedTokens / 1000000) * 0.15;
+      const costClaudeSonnet = (estimatedTokens / 1000000) * 3.00;
+      const costFineTuneGpt4o = (estimatedTokens / 1000000) * 25.00;
+
+      document.getElementById('costGpt4o').textContent = `$${costGpt4o.toFixed(4)}`;
+      document.getElementById('costGpt4oMini').textContent = `$${costGpt4oMini.toFixed(4)}`;
+      document.getElementById('costClaudeSonnet').textContent = `$${costClaudeSonnet.toFixed(4)}`;
+      document.getElementById('costFineTuneGpt4o').textContent = `$${costFineTuneGpt4o.toFixed(4)}`;
+    }
+
+    // Copy Output to Clipboard
+    function copyToClipboard() {
+      const out = document.getElementById('cleanedOutput');
+      if (!out.value) return;
+      out.select();
+      navigator.clipboard.writeText(out.value).then(() => {
+        alert('Cleaned dataset copied to clipboard!');
+      });
+    }
+
+    // Download Cleaned File Directly
+    function downloadOutput() {
+      const out = document.getElementById('cleanedOutput').value;
+      if (!out) {
+        alert('No cleaned data to download.');
+        return;
+      }
+      const format = document.getElementById('outputFormat').value;
+      let ext = 'jsonl';
+      if (format === 'clean_csv') ext = 'csv';
+      if (format === 'clean_txt') ext = 'txt';
+
+      const blob = new Blob([out], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `cleaned_dataset_${Date.now()}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Initialize UI on Load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditUI();
+      loadSampleData();
+    });
+  </script>
+</body>
+</html>
