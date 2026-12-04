@@ -1,0 +1,18 @@
+{
+  "app_slug": "cryptokey-pro-inspector-converter",
+  "title": "CryptoKey Pro - Cryptographic Key Inspector, Sanitizer & Converter",
+  "target_pain": "Developers and security engineers encounter syntax errors, missing PEM headers, line-wrap issues, and JWK/PEM conversion friction when dealing with SSH keys, WebCrypto keys, and Post-Quantum / Classical cryptographic key structures.",
+  "key_features": [
+    "Instant Multi-Format Detection: Detects PEM, JWK JSON, SSH Public Keys (ssh-rsa, ssh-ed25519), Hex, and Raw Base64",
+    "Real-time PEM Sanitizer: Automatically strips trailing garbage, repairs line wrap (64 chars), and adds missing standard headers/footers",
+    "SHA-256 Fingerprint Generator: Calculates exact SHA-256 hex and Base64 cryptographic key digests instantly in-browser",
+    "WebCrypto Key Pair Generator: Real browser-native cryptographic generation for RSA-2048/4096 and ECDSA (P-256/P-384) with 1-click PEM/JWK exports",
+    "AES-256-GCM Live Text Encryption Workbench: Securely encrypt and decrypt text payloads using native browser crypto primitives",
+    "Export Utilities: Copy formatted output, download standard .pem, .jwk, or .txt files instantly"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

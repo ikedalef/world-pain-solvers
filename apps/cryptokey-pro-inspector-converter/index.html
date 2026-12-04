@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>CryptoKey Pro - Cryptographic Key Inspector & Converter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    body { background-color: #020617; color: #f8fafc; font-family: system-ui, -apple-system, sans-serif; }
+    .tab-active { border-bottom: 2px solid #38bdf8; color: #38bdf8; font-weight: 600; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+  <!-- HEADER -->
+  <header class="border-b border-slate-800 bg-slate-900/60 sticky top-0 z-40 backdrop-blur-md">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="p-2 bg-sky-500/10 border border-sky-500/20 rounded-xl text-sky-400">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 7a2 2 0 012 2m4 0a6 6 0 01-7.743 5.743L11 17H9v2H7v2H4a1 1 0 01-1-1v-2.586a1 1 0 01.293-.707l5.964-5.964A6 6 0 1121 9z"></path>
+          </svg>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-slate-100 flex items-center gap-2">
+            CryptoKey Pro
+            <span class="text-xs font-semibold px-2 py-0.5 rounded bg-sky-500/20 text-sky-300 border border-sky-500/30">v2.4 Live</span>
+          </h1>
+          <p class="text-xs text-slate-400">Universal Cryptographic Key Inspector, Reformatter & Generator</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4">
+        <span id="credit-badge" class="px-3 py-1 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30">
+          Free Runs: 1 left
+        </span>
+        <button onclick="openPaywallModal()" class="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 transition-colors font-semibold shadow-lg shadow-sky-500/20">
+          Upgrade to Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTENT -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full">
+    
+    <!-- NAVIGATION TABS -->
+    <div class="flex border-b border-slate-800 mb-8 space-x-8 text-sm font-medium">
+      <button id="tab-btn-inspect" onclick="switchTab('inspect')" class="pb-4 tab-active transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"></path></svg>
+        Inspect & Sanitize Key
+      </button>
+      <button id="tab-btn-generate" onclick="switchTab('generate')" class="pb-4 text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+        Key Pair Generator (WebCrypto)
+      </button>
+      <button id="tab-btn-workbench" onclick="switchTab('workbench')" class="pb-4 text-slate-400 hover:text-slate-200 transition-colors flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0v4m-4 8v-4m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z"></path></svg>
+        AES-256 Text Encryption
+      </button>
+    </div>
+
+    <!-- TAB 1: INSPECT & SANITIZE -->
+    <div id="tab-inspect" class="space-y-6">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        
+        <!-- INPUT PANEL -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <label class="text-sm font-semibold text-slate-200">Raw Key Input (PEM, JWK, SSH, Hex, or Base64)</label>
+              <div class="space-x-2">
+                <button onclick="loadSampleKey('pem')" class="text-xs text-sky-400 hover:underline">Sample PEM</button>
+                <button onclick="loadSampleKey('jwk')" class="text-xs text-sky-400 hover:underline">Sample JWK</button>
+                <button onclick="loadSampleKey('ssh')" class="text-xs text-sky-400 hover:underline">Sample SSH</button>
+              </div>
+            </div>
+            <textarea id="key-input" rows="14" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500 transition-colors placeholder-slate-600" placeholder="Paste messy PEM key, JWK JSON string, SSH public key, or raw Base64 hex key..."></textarea>
+          </div>
+
+          <div class="mt-4 flex items-center justify-between">
+            <button onclick="clearInput()" class="px-3 py-2 text-xs font-medium text-slate-400 hover:text-slate-200 bg-slate-800 rounded-lg hover:bg-slate-700 transition-colors">
+              Clear
+            </button>
+            <button onclick="processInspectKey()" class="px-5 py-2 text-sm font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded-lg transition-colors shadow-md shadow-sky-500/20 flex items-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+              Sanitize & Inspect Key
+            </button>
+          </div>
+        </div>
+
+        <!-- OUTPUT & ANALYSIS PANEL -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 flex flex-col justify-between">
+          <div class="space-y-4">
+            <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+              Key Metadata & Fingerprint Analysis
+            </h3>
+
+            <!-- METADATA BADGES -->
+            <div class="grid grid-cols-2 gap-3 text-xs">
+              <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80">
+                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Detected Type</span>
+                <span id="meta-type" class="font-mono font-semibold text-slate-300">Waiting for input...</span>
+              </div>
+              <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80">
+                <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">Bit Length / Format</span>
+                <span id="meta-length" class="font-mono font-semibold text-slate-300">-</span>
+              </div>
+            </div>
+
+            <!-- FINGERPRINT -->
+            <div class="bg-slate-950 p-3 rounded-lg border border-slate-800/80 text-xs space-y-1.5">
+              <span class="text-slate-500 block text-[10px] uppercase font-bold tracking-wider">SHA-256 Key Digest (Fingerprint)</span>
+              <div class="font-mono text-emerald-400 break-all select-all text-[11px]" id="meta-fingerprint-hex">None calculated</div>
+              <div class="font-mono text-sky-400 break-all select-all text-[11px]" id="meta-fingerprint-b64">-</div>
+            </div>
+
+            <!-- CLEANED OUTPUT TEXTAREA -->
+            <div>
+              <label class="text-xs font-semibold text-slate-400 mb-1 block">Cleaned & Formatted Key Output</label>
+              <textarea id="key-output" readonly rows="7" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-300 focus:outline-none placeholder-slate-700" placeholder="Cleaned result will appear here..."></textarea>
+            </div>
+          </div>
+
+          <!-- ACTION BUTTONS -->
+          <div class="mt-4 flex items-center justify-end space-x-3">
+            <button onclick="copyToClipboard('key-output')" class="px-3.5 py-2 text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 rounded-lg transition-colors flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+              Copy Output
+            </button>
+            <button onclick="downloadOutput('key-output', 'sanitized_key.pem')" class="px-3.5 py-2 text-xs font-medium text-slate-950 bg-emerald-400 hover:bg-emerald-300 font-semibold rounded-lg transition-colors flex items-center gap-1.5 shadow-md shadow-emerald-400/20">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Download .PEM File
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 2: KEY PAIR GENERATOR -->
+    <div id="tab-generate" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+        <h3 class="text-base font-semibold text-slate-100 mb-4">Browser-Native Cryptographic Key Pair Generator</h3>
+        
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-2">Algorithm Family</label>
+            <select id="gen-algo" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="RSA-OAEP-2048">RSA-OAEP 2048-bit (Standard)</option>
+              <option value="RSA-OAEP-4096">RSA-OAEP 4096-bit (High Security)</option>
+              <option value="ECDSA-P256">ECDSA P-256 (NIST Curve)</option>
+              <option value="ECDSA-P384">ECDSA P-384 (High Security Curve)</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-300 mb-2">Export Format</label>
+            <select id="gen-format" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500">
+              <option value="pem">PEM Standard (PKCS#8 / SPKI)</option>
+              <option value="jwk">JWK (JSON Web Key Structure)</option>
+            </select>
+          </div>
+          <div class="flex items-end">
+            <button onclick="generateKeyPair()" class="w-full py-2.5 text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded-lg transition-colors shadow-md shadow-sky-500/20 flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6v6m0 0v6m0-6h6m-6 0H6"></path></svg>
+              Generate Cryptographic Key Pair
+            </button>
+          </div>
+        </div>
+
+        <!-- GENERATED KEYS DISPLAY -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-6">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-semibold text-slate-300">Generated Public Key</label>
+              <button onclick="copyToClipboard('gen-pub-out')" class="text-xs text-sky-400 hover:underline">Copy</button>
+            </div>
+            <textarea id="gen-pub-out" readonly rows="10" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-sky-300 placeholder-slate-700" placeholder="Public key will be generated here..."></textarea>
+          </div>
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <label class="text-xs font-semibold text-slate-300">Generated Private Key</label>
+              <button onclick="copyToClipboard('gen-priv-out')" class="text-xs text-sky-400 hover:underline">Copy</button>
+            </div>
+            <textarea id="gen-priv-out" readonly rows="10" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-rose-300 placeholder-slate-700" placeholder="Private key will be generated here..."></textarea>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- TAB 3: WORKBENCH -->
+    <div id="tab-workbench" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-6">
+        <h3 class="text-base font-semibold text-slate-100 mb-2">AES-256-GCM Live Encryption Workbench</h3>
+        <p class="text-xs text-slate-400 mb-6">100% Client-side AES-256 encryption using WebCrypto API. Data never leaves your browser memory.</p>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Secret Passphrase</label>
+              <input type="password" id="aes-passphrase" value="CryptoKeyPro-Secure-2025" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-xs text-slate-200 focus:outline-none focus:border-sky-500 font-mono">
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Plaintext Payload</label>
+              <textarea id="aes-plain" rows="6" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 focus:outline-none focus:border-sky-500" placeholder="Type secret payload to encrypt...">CONFIDENTIAL: System architecture specification for PQC Migration 2025.</textarea>
+            </div>
+            <button onclick="encryptAESPayload()" class="w-full py-2.5 text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 rounded-lg transition-colors shadow-md shadow-emerald-500/20">
+              Encrypt Payload (AES-256-GCM)
+            </button>
+          </div>
+
+          <div class="space-y-4">
+            <div>
+              <label class="block text-xs font-semibold text-slate-300 mb-1">Encrypted Ciphertext (Base64 + Salt + IV)</label>
+              <textarea id="aes-cipher" rows="9" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-400 focus:outline-none focus:border-sky-500 placeholder-slate-700" placeholder="Encrypted string will display here..."></textarea>
+            </div>
+            <button onclick="decryptAESPayload()" class="w-full py-2.5 text-xs font-semibold bg-sky-500 hover:bg-sky-400 text-slate-950 rounded-lg transition-colors shadow-md shadow-sky-500/20">
+              Decrypt Ciphertext
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="border-t border-slate-800 bg-slate-950 py-6 text-center text-xs text-slate-500">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div>
+        <span class="font-semibold text-slate-400">CryptoKey Pro</span> &bull; Client-side Cryptographic Suite
+      </div>
+      <div class="flex space-x-6">
+        <a href="#" onclick="openPaywallModal(); return false;" class="hover:text-slate-300 transition-colors">Pricing</a>
+        <a href="#" onclick="openPaywallModal(); return false;" class="hover:text-slate-300 transition-colors">API Access</a>
+        <a href="#" onclick="openPaywallModal(); return false;" class="hover:text-slate-300 transition-colors">Security & Privacy</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- PAYWALL MODAL -->
+  <div id="paywall-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative space-y-6">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200 text-xl font-bold">&times;</button>
+      
+      <div class="text-center space-y-2">
+        <div class="inline-flex p-3 bg-sky-500/10 border border-sky-500/20 rounded-2xl text-sky-400 mb-2">
+          <svg class="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        </div>
+        <h3 class="text-xl font-bold text-slate-100">Unlock Pro Unlimited</h3>
+        <p class="text-xs text-slate-400">You have reached the limit of free cryptographic operations. Upgrade now for unlimited key inspections, conversions, and generation.</p>
+      </div>
+
+      <div class="space-y-3">
+        <a href="#" class="block w-full text-center py-3 px-4 rounded-xl font-semibold text-xs text-slate-950 bg-sky-400 hover:bg-sky-300 transition-colors shadow-lg shadow-sky-400/20">
+          Get $5 Lifetime Access (Early Bird)
+        </a>
+        <a href="#" class="block w-full text-center py-3 px-4 rounded-xl font-semibold text-xs text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition-colors">
+          Subscribe $9/month (Pro Plan)
+        </a>
+      </div>
+
+      <div class="pt-4 border-t border-slate-800 space-y-2">
+        <label class="block text-xs text-slate-400 text-center font-medium">Have a Promo Code?</label>
+        <div class="flex gap-2">
+          <input type="text" id="promo-input" placeholder="Enter PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 uppercase focus:outline-none focus:border-sky-500">
+          <button onclick="applyPromoCode()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition-colors">
+            Redeem
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT BUSINESS LOGIC -->
+  <script>
+    const CREDIT_KEY = 'app_runs_remaining';
+    const PRO_KEY = 'app_is_pro';
+
+    function getRunsLeft() {
+      if (localStorage.getItem(PRO_KEY) === 'true') return 'Unlimited';
+      let r = localStorage.getItem(CREDIT_KEY);
+      if (r === null) {
+        r = 1;
+        localStorage.setItem(CREDIT_KEY, r);
+      }
+      return parseInt(r, 10);
+    }
+
+    function updateBadge() {
+      const badge = document.getElementById('credit-badge');
+      const runs = getRunsLeft();
+      if (runs === 'Unlimited') {
+        badge.innerText = '⚡ Pro Unlimited';
+        badge.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-emerald-500/20 text-emerald-400 border border-emerald-500/30';
+      } else {
+        badge.innerText = `Free Runs: ${runs} left`;
+        badge.className = runs > 0 
+          ? 'px-3 py-1 text-xs font-semibold rounded-full bg-amber-500/20 text-amber-400 border border-amber-500/30' 
+          : 'px-3 py-1 text-xs font-semibold rounded-full bg-rose-500/20 text-rose-400 border border-rose-500/30';
+      }
+    }
+
+    function checkAndConsumeCredit() {
+      if (localStorage.getItem(PRO_KEY) === 'true') return true;
+      let r = getRunsLeft();
+      if (r <= 0) {
+        openPaywallModal();
+        return false;
+      }
+      r -= 1;
+      localStorage.setItem(CREDIT_KEY, r);
+      updateBadge();
+      return true;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    function applyPromoCode() {
+      const code = document.getElementById('promo-input').value.trim().toUpperCase();
+      if (code === 'PRO5' || code === 'PRO20') {
+        localStorage.setItem(PRO_KEY, 'true');
+        updateBadge();
+        closePaywallModal();
+        alert('🎉 Pro Unlimited Access Granted!');
+      } else {
+        alert('Invalid promo code. Try PRO5 or PRO20');
+      }
+    }
+
+    function switchTab(tabName) {
+      ['inspect', 'generate', 'workbench'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        document.getElementById(`tab-btn-${t}`).classList.remove('tab-active');
+        document.getElementById(`tab-btn-${t}`).classList.add('text-slate-400');
+      });
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      document.getElementById(`tab-btn-${tabName}`).classList.add('tab-active');
+      document.getElementById(`tab-btn-${tabName}`).classList.remove('text-slate-400');
+    }
+
+    function loadSampleKey(type) {
+      const input = document.getElementById('key-input');
+      if (type === 'pem') {
+        input.value = `-----BEGIN PUBLIC KEY-----\nMIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAu1W0fU5vL9Lp5v8N6x0b\n8Z+8P9N2F1vK/3Z4M1+P9Z8Q0+R5T4a5P6Q7R8S9T0U1V2W3X4Y5Z6A7B8C9D0E1\nF2G3H4I5J6K7L8M9N0O1P2Q3R4S5T6U7V8W9X0Y1Z2a3b4c5d6e7f8g9h0i1j2k3\nl4m5n6o7p8q9r0s1t2u3v4w5x6y7z8A9B0C1D2E3F4G5H6I7J8K9L0M1N0O1P2Q3\nAQAB\n-----END PUBLIC KEY-----`;
+      } else if (type === 'jwk') {
+        input.value = JSON.stringify({
+          "kty": "RSA",
+          "e": "AQAB",
+          "n": "u1W0fU5vL9Lp5v8N6x0b8Z-8P9N2F1vK_3Z4M1-P9Z8Q0-R5T4a5P6Q7R8S9T0U1V2W3X4Y5Z6A7B8C9D0E1F2G3H4I5J6K7L8M9N0O1P2Q3R4S5T6U7V8W9X0Y1Z2a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z8A9B0C1D2E3F4G5H6I7J8K9L0M1N0O1P2Q3",
+          "alg": "RS256",
+          "ext": true
+        }, null, 2);
+      } else if (type === 'ssh') {
+        input.value = `ssh-rsa AAAAB3NzaC1yc2EAAAADAQABAAABAQDLu1W0fU5vL9Lp5v8N6x0b8Z8P9N2F1vK3Z4M1P9Z8Q0R5T4a5P6Q7R8S9T0U1V2W3X4Y5Z6A7B8C9D0E1F2G3H4I5J6K7L8M9N0O1P2Q3R4S5T6U7V8W9X0Y1Z2a3b4c5d6e7f8g9h0i1j2k3l4m5n6o7p8q9r0s1t2u3v4w5x6y7z8A9B0C1D2E3F4G5H6I7J8K9L0M1N0O1P2Q3 dev-deploy-key@infrastructure`;
+      }
+    }
+
+    function clearInput() {
+      document.getElementById('key-input').value = '';
+      document.getElementById('key-output').value = '';
+      document.getElementById('meta-type').innerText = 'Waiting for input...';
+      document.getElementById('meta-length').innerText = '-';
+      document.getElementById('meta-fingerprint-hex').innerText = 'None calculated';
+      document.getElementById('meta-fingerprint-b64').innerText = '-';
+    }
+
+    async function processInspectKey() {
+      const raw = document.getElementById('key-input').value.trim();
+      if (!raw) {
+        alert('Please enter or paste key content first.');
+        return;
+      }
+
+      if (!checkAndConsumeCredit()) return;
+
+      let keyType = 'Unknown / Raw Format';
+      let cleanedPem = '';
+      let b64Payload = '';
+
+      // Detect JWK
+      if (raw.startsWith('{') && raw.endsWith('}')) {
+        try {
+          const jwk = JSON.parse(raw);
+          keyType = `JWK JSON (${jwk.kty || 'Generic'})`;
+          document.getElementById('meta-length').innerText = jwk.alg || jwk.crv || 'JWK Payload';
+          cleanedPem = JSON.stringify(jwk, null, 2);
+          b64Payload = btoa(cleanedPem);
+        } catch(e) {
+          alert('Invalid JSON JWK formatting.');
+          return;
+        }
+      } 
+      // Detect SSH Public Key
+      else if (raw.startsWith('ssh-rsa') || raw.startsWith('ssh-ed25519') || raw.startsWith('ecdsa-sha2-')) {
+        const parts = raw.split(' ');
+        keyType = `SSH Public Key (${parts[0]})`;
+        document.getElementById('meta-length').innerText = parts[2] ? `Comment: ${parts[2]}` : 'SSH Key Format';
+        cleanedPem = raw;
+        b64Payload = parts[1] || raw;
+      }
+      // Detect PEM
+      else {
+        const isPrivate = raw.includes('PRIVATE KEY');
+        const isPublic = raw.includes('PUBLIC KEY');
+        const isCert = raw.includes('CERTIFICATE');
+        
+        if (isPrivate) keyType = 'PEM Private Key';
+        else if (isPublic) keyType = 'PEM Public Key';
+        else if (isCert) keyType = 'X.509 Certificate';
+        else keyType = 'Raw Base64 / Hex Key Material';
+
+        // Extract raw base64 chars
+        const cleanB64 = raw.replace(/-----[^-]+-----/g, '').replace(/\s+/g, '');
+        b64Payload = cleanB64;
+        
+        // Format lines at 64 chars
+        const wrapped = cleanB64.match(/.{1,64}/g)?.join('\n') || cleanB64;
+        const header = isPrivate ? '-----BEGIN PRIVATE KEY-----\n' : isCert ? '-----BEGIN CERTIFICATE-----\n' : '-----BEGIN PUBLIC KEY-----\n';
+        const footer = isPrivate ? '\n-----END PRIVATE KEY-----' : isCert ? '\n-----END CERTIFICATE-----' : '\n-----END PUBLIC KEY-----';
+        
+        cleanedPem = header + wrapped + footer;
+        document.getElementById('meta-length').innerText = `${cleanB64.length * 6} estimated bits`;
+      }
+
+      document.getElementById('meta-type').innerText = keyType;
+      document.getElementById('key-output').value = cleanedPem;
+
+      // Calculate real SHA-256 fingerprint
+      try {
+        const encoder = new TextEncoder();
+        const data = encoder.encode(b64Payload);
+        const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+        const hashArray = Array.from(new Uint8Array(hashBuffer));
+        const hex = hashArray.map(b => b.toString(16).padStart(2, '0')).join(':');
+        const b64Hash = btoa(String.fromCharCode.apply(null, hashArray));
+        
+        document.getElementById('meta-fingerprint-hex').innerText = `SHA256 (HEX): ${hex}`;
+        document.getElementById('meta-fingerprint-b64').innerText = `SHA256 (Base64): ${b64Hash}`;
+      } catch(err) {
+        document.getElementById('meta-fingerprint-hex').innerText = 'Digest error';
+      }
+    }
+
+    async function generateKeyPair() {
+      if (!checkAndConsumeCredit()) return;
+
+      const algoType = document.getElementById('gen-algo').value;
+      const exportFormat = document.getElementById('gen-format').value;
+      
+      let keyPair;
+      let keyAlg;
+
+      try {
+        if (algoType.startsWith('RSA')) {
+          const modulusLength = algoType.endsWith('4096') ? 4096 : 2048;
+          keyAlg = { name: 'RSA-OAEP', modulusLength, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' };
+          keyPair = await crypto.subtle.generateKey(keyAlg, true, ['encrypt', 'decrypt']);
+        } else {
+          const namedCurve = algoType.endsWith('P384') ? 'P-384' : 'P-256';
+          keyAlg = { name: 'ECDSA', namedCurve };
+          keyPair = await crypto.subtle.generateKey(keyAlg, true, ['sign', 'verify']);
+        }
+
+        if (exportFormat === 'jwk') {
+          const pubJwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+          const privJwk = await crypto.subtle.exportKey('jwk', keyPair.privateKey);
+          document.getElementById('gen-pub-out').value = JSON.stringify(pubJwk, null, 2);
+          document.getElementById('gen-priv-out').value = JSON.stringify(privJwk, null, 2);
+        } else {
+          const pubBuffer = await crypto.subtle.exportKey('spki', keyPair.publicKey);
+          const privBuffer = await crypto.subtle.exportKey('pkcs8', keyPair.privateKey);
+          
+          document.getElementById('gen-pub-out').value = arrayBufferToPem(pubBuffer, 'PUBLIC KEY');
+          document.getElementById('gen-priv-out').value = arrayBufferToPem(privBuffer, 'PRIVATE KEY');
+        }
+      } catch (e) {
+        alert('Key generation failed: ' + e.message);
+      }
+    }
+
+    function arrayBufferToPem(buffer, type) {
+      const binary = String.fromCharCode.apply(null, new Uint8Array(buffer));
+      const base64 = btoa(binary);
+      const wrapped = base64.match(/.{1,64}/g).join('\n');
+      return `-----BEGIN ${type}-----\n${wrapped}\n-----END ${type}-----`;
+    }
+
+    // AES-256 Text Encryption Logic
+    async function encryptAESPayload() {
+      if (!checkAndConsumeCredit()) return;
+      
+      const pass = document.getElementById('aes-passphrase').value;
+      const plainText = document.getElementById('aes-plain').value;
+      if (!pass || !plainText) {
+        alert('Passphrase and Plaintext payload are required.');
+        return;
+      }
+
+      const encoder = new TextEncoder();
+      const salt = crypto.getRandomValues(new Uint8Array(16));
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+
+      const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(pass), { name: 'PBKDF2' }, false, ['deriveKey']);
+      const key = await crypto.subtle.deriveKey(
+        { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+        keyMaterial,
+        { name: 'AES-GCM', length: 256 },
+        false,
+        ['encrypt']
+      );
+
+      const encrypted = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, encoder.encode(plainText));
+      const payload = {
+        salt: btoa(String.fromCharCode(...salt)),
+        iv: btoa(String.fromCharCode(...iv)),
+        ciphertext: btoa(String.fromCharCode(...new Uint8Array(encrypted)))
+      };
+
+      document.getElementById('aes-cipher').value = JSON.stringify(payload, null, 2);
+    }
+
+    async function decryptAESPayload() {
+      if (!checkAndConsumeCredit()) return;
+
+      const pass = document.getElementById('aes-passphrase').value;
+      const cipherTextRaw = document.getElementById('aes-cipher').value.trim();
+      try {
+        const payload = JSON.parse(cipherTextRaw);
+        const salt = new Uint8Array(atob(payload.salt).split('').map(c => c.charCodeAt(0)));
+        const iv = new Uint8Array(atob(payload.iv).split('').map(c => c.charCodeAt(0)));
+        const ciphertext = new Uint8Array(atob(payload.ciphertext).split('').map(c => c.charCodeAt(0)));
+
+        const encoder = new TextEncoder();
+        const keyMaterial = await crypto.subtle.importKey('raw', encoder.encode(pass), { name: 'PBKDF2' }, false, ['deriveKey']);
+        const key = await crypto.subtle.deriveKey(
+          { name: 'PBKDF2', salt, iterations: 100000, hash: 'SHA-256' },
+          keyMaterial,
+          { name: 'AES-GCM', length: 256 },
+          false,
+          ['decrypt']
+        );
+
+        const decrypted = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ciphertext);
+        const decoder = new TextDecoder();
+        document.getElementById('aes-plain').value = decoder.decode(decrypted);
+      } catch (err) {
+        alert('Decryption failed. Check passphrase or valid JSON format.');
+      }
+    }
+
+    function copyToClipboard(id) {
+      const el = document.getElementById(id);
+      if (!el.value) return;
+      navigator.clipboard.writeText(el.value).then(() => {
+        alert('Copied to clipboard!');
+      });
+    }
+
+    function downloadOutput(id, filename) {
+      const val = document.getElementById(id).value;
+      if (!val) {
+        alert('No key content available to download.');
+        return;
+      }
+      const blob = new Blob([val], { type: 'text/plain' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(blob);
+      link.download = filename;
+      link.click();
+    }
+
+    // Initial state setup
+    updateBadge();
+  </script>
+</body>
+</html>
