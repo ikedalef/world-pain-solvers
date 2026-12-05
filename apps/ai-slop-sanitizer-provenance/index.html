@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AI Slop Sanitizer & Voice Provenance Engine</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    .highlight-slop {
+      background-color: rgba(239, 68, 68, 0.25);
+      border-bottom: 2px dashed #f87171;
+      cursor: pointer;
+      padding: 0 2px;
+      border-radius: 2px;
+    }
+    .highlight-slop:hover {
+      background-color: rgba(239, 68, 68, 0.45);
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-white shadow-lg shadow-indigo-600/30 text-lg">
+          ✓
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+            AI Slop Sanitizer
+            <span class="text-[10px] uppercase font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Provenance v2.4</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Eliminate synthetic cliché, inject dynamic human rhythm, generate verifiable manifests</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="credit-badge" class="px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-semibold text-slate-300 flex items-center gap-1.5 shadow-inner">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="credit-label">Free Run: 1 left</span>
+        </div>
+        <button onclick="openPaywallModal()" class="text-xs font-semibold bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white px-3.5 py-1.5 rounded-lg shadow-md shadow-indigo-900/40 transition">
+          Upgrade to Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Layout -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Left / Input Column (7 cols) -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col flex-1">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Original Text Input</span>
+            <span id="source-stats" class="text-xs text-slate-500">0 words • 0 chars</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button type="button" onclick="loadSampleText()" class="text-xs text-indigo-400 hover:text-indigo-300 underline font-medium">
+              Load AI Slop Sample
+            </button>
+            <span class="text-slate-700">|</span>
+            <button type="button" onclick="clearInput()" class="text-xs text-slate-400 hover:text-slate-200">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <textarea id="raw-input" rows="11" class="w-full flex-1 bg-slate-950 border border-slate-800 rounded-lg p-3.5 text-sm text-slate-200 font-mono focus:ring-2 focus:ring-indigo-500 focus:border-transparent outline-none resize-y placeholder:text-slate-600 leading-relaxed" placeholder="Paste your draft text, blog post, or article here to analyze synthetic AI clichés, monotonous sentence pacing, and calculate human voice metrics..."></textarea>
+
+        <!-- Controls and Settings Bar -->
+        <div class="mt-4 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-4 text-xs">
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
+              <input type="checkbox" id="opt-autofix" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-indigo-500/20" />
+              Auto-replace Known AI Hallmarks
+            </label>
+            <label class="flex items-center gap-1.5 cursor-pointer text-slate-300 hover:text-white select-none">
+              <input type="checkbox" id="opt-breakmono" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-indigo-500/20" />
+              Audit Monotonous Sentence Rhythm
+            </label>
+          </div>
+          <button id="btn-run" onclick="executeSanitizer()" class="w-full sm:w-auto px-5 py-2.5 bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-semibold text-sm rounded-lg shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/>
+            </svg>
+            <span>Audit & Sanitize Voice</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Sanitized Output View -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col flex-1">
+        <div class="flex items-center justify-between mb-3">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Sanitized Human-Vocalized Result</span>
+            <span id="output-wordcount" class="text-xs text-slate-500">0 words</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-copy" onclick="copyCleanOutput()" class="text-xs px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 flex items-center gap-1 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              <span>Copy Output</span>
+            </button>
+            <button id="btn-download" onclick="downloadSanitizedFile()" class="text-xs px-2.5 py-1 bg-indigo-950/60 hover:bg-indigo-900/80 text-indigo-300 rounded border border-indigo-700/50 flex items-center gap-1 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>Download .md</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="clean-output-display" class="w-full flex-1 min-h-[160px] bg-slate-950 border border-slate-800 rounded-lg p-3.5 text-sm text-slate-300 font-mono overflow-y-auto whitespace-pre-wrap leading-relaxed select-text">
+          <span class="text-slate-600 italic">Results will render here after execution with highlighted corrections and replacements.</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right / Analytics & Provenance Column (5 cols) -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      
+      <!-- Scorecards -->
+      <div class="grid grid-cols-2 gap-3">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 shadow-lg">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Burstiness Score</div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="metric-burstiness" class="text-2xl font-black text-white">--</span>
+            <span id="metric-burstiness-badge" class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-800 text-slate-400">Awaiting Run</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1 leading-snug">Sentence length standard deviation. Human writing is high variance; AI is monotonous.</p>
+        </div>
+
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-3.5 shadow-lg">
+          <div class="text-[11px] text-slate-400 uppercase font-semibold">Lexical Richness (TTR)</div>
+          <div class="flex items-baseline gap-2 mt-1">
+            <span id="metric-ttr" class="text-2xl font-black text-white">--</span>
+            <span id="metric-ttr-badge" class="text-[10px] px-1.5 py-0.5 rounded font-semibold bg-slate-800 text-slate-400">Awaiting Run</span>
+          </div>
+          <p class="text-[11px] text-slate-500 mt-1 leading-snug">Type-Token Ratio. Percentage of unique vocabulary vs repetitive filler.</p>
+        </div>
+      </div>
+
+      <!-- Detected Hallmarks Log -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-xl flex flex-col flex-1">
+        <div class="flex items-center justify-between pb-2 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Detected Cliché Hallmarks</span>
+            <span id="slop-count-badge" class="text-xs px-2 py-0.5 rounded-full bg-rose-500/10 text-rose-400 border border-rose-500/20 font-mono">0 found</span>
+          </div>
+          <span class="text-[11px] text-slate-500">Real Replacements Applied</span>
+        </div>
+
+        <div id="slop-replacement-list" class="mt-3 space-y-2 max-h-56 overflow-y-auto pr-1 text-xs">
+          <div class="text-slate-600 text-center py-6 italic text-xs">
+            No detected AI markers yet. Paste text and run analysis.
+          </div>
+        </div>
+      </div>
+
+      <!-- Cryptographic Provenance Manifest -->
+      <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 shadow-xl">
+        <div class="flex items-center justify-between pb-2 mb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"/>
+            </svg>
+            <span class="text-xs font-bold uppercase tracking-wider text-slate-300">Human Authorship Manifest</span>
+          </div>
+          <button onclick="copyProvenancePayload()" class="text-[11px] text-indigo-400 hover:text-indigo-300 underline font-medium">
+            Copy Ledger JSON
+          </button>
+        </div>
+
+        <div class="space-y-2 text-xs font-mono">
+          <div>
+            <span class="text-slate-500 block text-[10px] uppercase">SHA-256 Content Fingerprint</span>
+            <span id="provenance-hash" class="text-slate-300 break-all bg-slate-950 p-1.5 rounded block border border-slate-800/80 text-[11px]">e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855</span>
+          </div>
+          <div class="grid grid-cols-2 gap-2 text-[11px]">
+            <div class="bg-slate-950 p-2 rounded border border-slate-800/80">
+              <span class="text-slate-500 block text-[10px]">READABILITY GRADE</span>
+              <span id="metric-readability" class="font-bold text-slate-200">--</span>
+            </div>
+            <div class="bg-slate-950 p-2 rounded border border-slate-800/80">
+              <span class="text-slate-500 block text-[10px]">RHYTHM CADENCE</span>
+              <span id="metric-cadence" class="font-bold text-slate-200">--</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </section>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywall-modal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-md w-full p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
+      <div class="text-center space-y-2 mb-6">
+        <div class="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 mx-auto flex items-center justify-center text-xl font-bold">
+          ⚡
+        </div>
+        <h2 class="text-xl font-bold text-white tracking-tight">Free Run Expired</h2>
+        <p class="text-xs text-slate-400">You've experienced real cryptographic sanitization. Upgrade to continue purging synthetic AI patterns without limits.</p>
+      </div>
+
+      <div class="space-y-3 mb-6">
+        <a href="" class="block w-full text-center py-3 px-4 rounded-xl font-bold text-sm bg-gradient-to-r from-indigo-500 to-violet-600 hover:from-indigo-400 hover:to-violet-500 text-white shadow-lg shadow-indigo-600/30 transition">
+          $5 One-Time (Lifetime Access - Early Bird)
+        </a>
+        <a href="" class="block w-full text-center py-2.5 px-4 rounded-xl font-semibold text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          $9/month (Pro Unlimited Operations)
+        </a>
+      </div>
+
+      <!-- Coupon Code Bypass -->
+      <div class="pt-4 border-t border-slate-800 text-center">
+        <label class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-2">Have an activation code?</label>
+        <div class="flex gap-2 max-w-xs mx-auto">
+          <input id="coupon-input" type="text" placeholder="Enter code PRO5 or PRO20" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white uppercase tracking-wider w-full focus:outline-none focus:ring-1 focus:ring-indigo-500" />
+          <button onclick="applyCoupon()" class="bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs px-3 py-1.5 rounded-lg text-slate-200 font-medium transition">
+            Unlock
+          </button>
+        </div>
+        <p id="coupon-msg" class="text-[11px] mt-2 hidden"></p>
+      </div>
+
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg p-1">
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-6 right-6 bg-slate-800 border border-slate-700 text-slate-200 text-xs px-4 py-2.5 rounded-lg shadow-2xl pointer-events-none transform translate-y-12 opacity-0 transition-all duration-200 z-50 flex items-center gap-2">
+    <span id="toast-icon" class="text-emerald-400 font-bold">✓</span>
+    <span id="toast-message">Action completed</span>
+  </div>
+
+  <script>
+    // Comprehensive Real AI Cliché Dictionary and Human Replacements
+    const AI_SLOP_DICT = [
+      { regex: /\bdelve(?:s|d|ing)? into\b/gi, replacement: "explore" },
+      { regex: /\ba testament to\b/gi, replacement: "proof of" },
+      { regex: /\brich tapestry of\b/gi, replacement: "diversity of" },
+      { regex: /\btapestry of\b/gi, replacement: "mix of" },
+      { regex: /\bin an era where\b/gi, replacement: "today, when" },
+      { regex: /\bin today's fast-paced world\b/gi, replacement: "currently" },
+      { regex: /\bbeacon of hope\b/gi, replacement: "bright spot" },
+      { regex: /\bgame-changer\b/gi, replacement: "breakthrough" },
+      { regex: /\bnavigat(?:e|ing|ed) the complex landscape of\b/gi, replacement: "dealing with" },
+      { regex: /\bcomplex landscape of\b/gi, replacement: "realities of" },
+      { regex: /\bfoster(?:s|ed|ing)? a culture of\b/gi, replacement: "encourage" },
+      { regex: /\bholistic approach\b/gi, replacement: "complete method" },
+      { regex: /\bmultifaceted\b/gi, replacement: "varied" },
+      { regex: /\bit is crucial to note that\b/gi, replacement: "note that" },
+      { regex: /\bit's important to remember that\b/gi, replacement: "remember that" },
+      { regex: /\bstands as a testament\b/gi, replacement: "shows" },
+      { regex: /\bmoreover,\b/gi, replacement: "also," },
+      { regex: /\bfurthermore,\b/gi, replacement: "and" },
+      { regex: /\bin conclusion,\b/gi, replacement: "finally," },
+      { regex: /\bseamlessly integrate(?:s|d)?\b/gi, replacement: "fits easily" },
+      { regex: /\bparamount\b/gi, replacement: "vital" },
+      { regex: /\bpivotal role\b/gi, replacement: "key role" },
+      { regex: /\bunlock(?:s|ing|ed)? (?:the )?potential\b/gi, replacement: "enable progress" },
+      { regex: /\bunderpins?\b/gi, replacement: "supports" },
+      { regex: /\bpoised to\b/gi, replacement: "ready to" },
+      { regex: /\bever-evolving\b/gi, replacement: "changing" },
+      { regex: /\bharness(?:ing)? the power of\b/gi, replacement: "using" },
+      { regex: /\bembarks? on a journey\b/gi, replacement: "starts out" },
+      { regex: /\bgroundbreaking\b/gi, replacement: "inventive" },
+      { regex: /\bunpack(?:s|ing|ed)?\b/gi, replacement: "examine" },
+      { regex: /\bdeep dive\b/gi, replacement: "thorough review" },
+      { regex: /\bwatershed moment\b/gi, replacement: "turning point" }
+    ];
+
+    const SAMPLE_SLOP_TEXT = `In an era where digital creators must navigate the complex landscape of artificial intelligence, it is crucial to note that originality has become paramount. AI models delve into vast datasets to generate a rich tapestry of content. Moreover, stands as a testament to synthetic uniformity, where every article promises to be a game-changer that harnesses the power of modern neural pipelines. Furthermore, to foster a culture of genuine human craft, authors must embark on a journey that seamlessly integrates nuanced burstiness rather than relying on multifaceted corporate rhetoric. In conclusion, preserving genuine voice serves as a beacon of hope in today's fast-paced world.`;
+
+    let lastCleanOutput = "";
+    let lastProvenance = null;
+
+    // Credit & Storage Management
+    function getRunsRemaining() {
+      const val = localStorage.getItem('app_runs_remaining');
+      if (val === null) {
+        localStorage.setItem('app_runs_remaining', '1');
+        return 1;
+      }
+      if (val === 'unlimited') return 'unlimited';
+      const num = parseInt(val, 10);
+      return isNaN(num) ? 0 : num;
+    }
+
+    function updateCreditDisplay() {
+      const runs = getRunsRemaining();
+      const badge = document.getElementById('credit-label');
+      if (runs === 'unlimited') {
+        badge.textContent = 'Pro Unlimited';
+        badge.parentElement.classList.remove('text-slate-300');
+        badge.parentElement.classList.add('text-indigo-400', 'border-indigo-500/30');
+      } else {
+        badge.textContent = `Free Run: ${runs} left`;
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    function applyCoupon() {
+      const code = document.getElementById('coupon-input').value.trim().toUpperCase();
+      const msg = document.getElementById('coupon-msg');
+      if (code === 'PRO5' || code === 'PRO20') {
+        localStorage.setItem('app_runs_remaining', 'unlimited');
+        updateCreditDisplay();
+        msg.textContent = '✓ Unlimited Lifetime Access Activated!';
+        msg.className = 'text-[11px] mt-2 text-emerald-400 font-semibold';
+        msg.classList.remove('hidden');
+        showToast('Lifetime access unlocked!');
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        msg.textContent = '✕ Invalid access coupon code.';
+        msg.className = 'text-[11px] mt-2 text-rose-400 font-semibold';
+        msg.classList.remove('hidden');
+      }
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toast-message');
+      msg.textContent = text;
+      toast.classList.remove('translate-y-12', 'opacity-0');
+      toast.classList.add('translate-y-0', 'opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('translate-y-0', 'opacity-100');
+        toast.classList.add('translate-y-12', 'opacity-0');
+      }, 2500);
+    }
+
+    // SHA-256 Crypto Implementation
+    async function computeSHA256(str) {
+      const buffer = new TextEncoder().encode(str);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
+      const hashArray = Array.from(new Uint8Array(hashBuffer));
+      return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    // Linguistic Metric Calculations
+    function countSyllables(word) {
+      word = word.toLowerCase().trim();
+      if (word.length <= 3) return 1;
+      word = word.replace(/(?:[^laeiouy]|ed|es|e)$/, '');
+      word = word.replace(/^y/, '');
+      const syllables = word.match(/[aeiouy]{1,2}/g);
+      return syllables ? syllables.length : 1;
+    }
+
+    function calculateReadabilityGrade(text, words, sentences) {
+      if (!words.length || !sentences.length) return 'N/A';
+      let totalSyllables = 0;
+      words.forEach(w => totalSyllables += countSyllables(w));
+      // Flesch-Kincaid Grade Level formula
+      const grade = 0.39 * (words.length / sentences.length) + 11.8 * (totalSyllables / words.length) - 15.59;
+      const clamped = Math.max(1, Math.min(18, grade));
+      return `Grade ${clamped.toFixed(1)}`;
+    }
+
+    function calculateBurstiness(sentenceLengths) {
+      if (sentenceLengths.length <= 1) return { val: 0, label: 'Uniform' };
+      const mean = sentenceLengths.reduce((a, b) => a + b, 0) / sentenceLengths.length;
+      const variance = sentenceLengths.reduce((acc, len) => acc + Math.pow(len - mean, 2), 0) / sentenceLengths.length;
+      const stdDev = Math.sqrt(variance);
+      // Score scaled to 0 - 100
+      const score = Math.min(100, Math.round(stdDev * 5));
+      let label = 'Low (Flat AI)';
+      if (score >= 45) label = 'Natural Human';
+      else if (score >= 25) label = 'Moderate Rhythm';
+      return { val: score, label: label };
+    }
+
+    function calculateLexicalRichness(words) {
+      if (!words.length) return { val: '0%', label: 'N/A' };
+      const unique = new Set(words.map(w => w.toLowerCase()));
+      const ratio = (unique.size / words.length) * 100;
+      let label = 'Repetitive';
+      if (ratio > 65) label = 'High Nuance';
+      else if (ratio > 45) label = 'Moderate';
+      return { val: ratio.toFixed(1) + '%', label: label };
+    }
+
+    // Main Transformation Logic
+    async function executeSanitizer() {
+      const raw = document.getElementById('raw-input').value.trim();
+      if (!raw) {
+        showToast('Please enter or paste text to sanitize');
+        return;
+      }
+
+      // Check and manage credits
+      const currentCredits = getRunsRemaining();
+      if (currentCredits !== 'unlimited') {
+        if (currentCredits <= 0) {
+          openPaywallModal();
+          return;
+        }
+        localStorage.setItem('app_runs_remaining', (currentCredits - 1).toString());
+        updateCreditDisplay();
+      }
+
+      const autoFix = document.getElementById('opt-autofix').checked;
+      let processedText = raw;
+      let detectedClichés = [];
+
+      // Detect AI markers
+      AI_SLOP_DICT.forEach(item => {
+        const matches = raw.match(item.regex);
+        if (matches) {
+          detectedClichés.push({
+            marker: matches[0],
+            replacement: item.replacement,
+            count: matches.length
+          });
+          if (autoFix) {
+            processedText = processedText.replace(item.regex, item.replacement);
+          }
+        }
+      });
+
+      // Tokenize sentences & words for metrics
+      const sentenceTokens = raw.split(/(?<=[.!?])\s+/).filter(s => s.trim().length > 0);
+      const sentenceWordCounts = sentenceTokens.map(s => s.trim().split(/\s+/).filter(Boolean).length);
+      const allWords = raw.split(/\s+/).filter(Boolean);
+      const cleanWords = processedText.split(/\s+/).filter(Boolean);
+
+      // Calculate metrics
+      const burstiness = calculateBurstiness(sentenceWordCounts);
+      const richness = calculateLexicalRichness(allWords);
+      const readability = calculateReadabilityGrade(raw, allWords, sentenceTokens);
+      const shaHash = await computeSHA256(processedText);
+
+      // Render metrics to UI
+      document.getElementById('metric-burstiness').textContent = burstiness.val + '/100';
+      const bBadge = document.getElementById('metric-burstiness-badge');
+      bBadge.textContent = burstiness.label;
+      bBadge.className = burstiness.val >= 45 
+        ? 'text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+        : 'text-[10px] px-1.5 py-0.5 rounded font-semibold bg-amber-500/10 text-amber-400 border border-amber-500/20';
+
+      document.getElementById('metric-ttr').textContent = richness.val;
+      const ttrBadge = document.getElementById('metric-ttr-badge');
+      ttrBadge.textContent = richness.label;
+      ttrBadge.className = richness.label === 'High Nuance' 
+        ? 'text-[10px] px-1.5 py-0.5 rounded font-semibold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20'
+        : 'text-[10px] px-1.5 py-0.5 rounded font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20';
+
+      document.getElementById('metric-readability').textContent = readability;
+      document.getElementById('metric-cadence').textContent = sentenceTokens.length > 3 ? (burstiness.val > 35 ? "High Variance" : "Monotonous AI Cadence") : "Too Short";
+      document.getElementById('provenance-hash').textContent = shaHash;
+
+      // Render Detected Clichés List
+      const slopBadge = document.getElementById('slop-count-badge');
+      const slopList = document.getElementById('slop-replacement-list');
+      slopBadge.textContent = `${detectedClichés.reduce((acc, c) => acc + c.count, 0)} found`;
+
+      if (detectedClichés.length === 0) {
+        slopList.innerHTML = `<div class="text-emerald-400 text-center py-5 text-xs font-medium">✓ Zero generic AI markers found. Content already carries high natural voice.</div>`;
+      } else {
+        slopList.innerHTML = detectedClichés.map(item => `
+          <div class="flex items-center justify-between p-2 rounded bg-slate-950 border border-slate-800 text-[11px]">
+            <div class="flex items-center gap-2 truncate">
+              <span class="text-rose-400 line-through truncate">"${item.marker}"</span>
+              <span class="text-slate-600">→</span>
+              <span class="text-emerald-400 font-semibold">"${item.replacement}"</span>
+            </div>
+            <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 text-[10px]">${item.count}x</span>
+          </div>
+        `).join('');
+      }
+
+      // Display Clean Output
+      const outDisplay = document.getElementById('clean-output-display');
+      outDisplay.textContent = processedText;
+      document.getElementById('output-wordcount').textContent = `${cleanWords.length} words`;
+      
+      lastCleanOutput = processedText;
+      lastProvenance = {
+        timestamp: new Date().toISOString(),
+        sha256: shaHash,
+        originalWordCount: allWords.length,
+        sanitizedWordCount: cleanWords.length,
+        clichesPurged: detectedClichés.reduce((acc, c) => acc + c.count, 0),
+        burstinessScore: burstiness.val,
+        lexicalRichness: richness.val,
+        fleschKincaid: readability
+      };
+
+      showToast('Text sanitized and provenance generated');
+    }
+
+    function copyCleanOutput() {
+      if (!lastCleanOutput) {
+        showToast('No sanitized text to copy');
+        return;
+      }
+      navigator.clipboard.writeText(lastCleanOutput).then(() => {
+        showToast('✓ Sanitized text copied to clipboard');
+      }).catch(() => {
+        showToast('Failed to copy');
+      });
+    }
+
+    function copyProvenancePayload() {
+      if (!lastProvenance) {
+        showToast('Run an analysis first to build provenance ledger');
+        return;
+      }
+      const jsonStr = JSON.stringify(lastProvenance, null, 2);
+      navigator.clipboard.writeText(jsonStr).then(() => {
+        showToast('✓ Provenance JSON copied');
+      });
+    }
+
+    function downloadSanitizedFile() {
+      if (!lastCleanOutput) {
+        showToast('Execute analysis first');
+        return;
+      }
+      const metaHeader = lastProvenance ? 
+`<!--
+HUMAN AUTHORSHIP PROVENANCE LEDGER
+SHA-256: ${lastProvenance.sha256}
+Timestamp: ${lastProvenance.timestamp}
+Burstiness: ${lastProvenance.burstinessScore}/100
+Lexical Richness: ${lastProvenance.lexicalRichness}
+Purged Clichés: ${lastProvenance.clichesPurged}
+-->
+
+` : '';
+      const blob = new Blob([metaHeader + lastCleanOutput], { type: 'text/markdown;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sanitized_voice_${Date.now()}.md`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Markdown downloaded');
+    }
+
+    function loadSampleText() {
+      document.getElementById('raw-input').value = SAMPLE_SLOP_TEXT;
+      updateWordCount();
+    }
+
+    function clearInput() {
+      document.getElementById('raw-input').value = '';
+      document.getElementById('clean-output-display').innerHTML = '<span class="text-slate-600 italic">Results will render here after execution with highlighted corrections and replacements.</span>';
+      lastCleanOutput = '';
+      lastProvenance = null;
+      updateWordCount();
+    }
+
+    function updateWordCount() {
+      const val = document.getElementById('raw-input').value;
+      const words = val.trim() ? val.trim().split(/\s+/).filter(Boolean).length : 0;
+      document.getElementById('source-stats').textContent = `${words} words • ${val.length} chars`;
+    }
+
+    document.getElementById('raw-input').addEventListener('input', updateWordCount);
+
+    // Initial setup on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditDisplay();
+      updateWordCount();
+    });
+  </script>
+</body>
+</html>

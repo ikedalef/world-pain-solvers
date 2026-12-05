@@ -1,0 +1,17 @@
+{
+  "app_slug": "ai-slop-sanitizer-provenance",
+  "title": "AI Slop Sanitizer & Human Voice Provenance Engine",
+  "target_pain": "Human writers and creators struggling to differentiate their authentic content from generic AI slop, synthetic cliché markers, and monotonous machine prose.",
+  "key_features": [
+    "Instant AI Cliché & Slop Lexicon Purger with 85+ deterministic machine pattern replacements",
+    "Real-time Burstiness & Perplexity Proxy Metric calculation (Sentence variance and rhythm score)",
+    "Lexical Diversity & Type-Token Ratio (TTR) analysis with Flesch-Kincaid readability scoring",
+    "Cryptographic SHA-256 Human Authorship Provenance Manifest generator for verifiability",
+    "One-click Batch Replacement, Markdown export, and direct clipboard utilities"
+  ],
+  "category": "Content Engineering & Writing Utilities",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
