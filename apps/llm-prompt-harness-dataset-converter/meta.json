@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-prompt-harness-dataset-converter",
+  "title": "PromptHarness - LLM Matrix Expander & Dataset Converter",
+  "target_pain": "Developers and AI researchers spending hours writing scripts to generate test matrix combinations, clean messy training JSONL files, and reformat datasets between OpenAI, Alpaca, ChatML, and Anthropic formats.",
+  "key_features": [
+    "Prompt Matrix Expander (Cartesian product expansion of system/user templates with {{variables}})",
+    "Multi-Format Dataset Converter (OpenAI JSONL, Alpaca Instruction, ChatML, Anthropic API, CSV)",
+    "JSONL Data Sanitizer & Repair Tool (Fixes trailing commas, cleans empty turns, deduplicates inputs)",
+    "Real-Time BPE Token & Cost Estimator (GPT-4o, Claude 3.5 Sonnet, Qwen 2.5)",
+    "One-Click File Exporter (.jsonl, .json, .csv) and Clipboard Sync"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

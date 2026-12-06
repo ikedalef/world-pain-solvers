@@ -1,0 +1,761 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PromptHarness - LLM Matrix Expander & Dataset Converter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 font-sans antialiased min-h-screen flex flex-col">
+
+  <!-- Top Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-indigo-600/20 border border-indigo-500/30 flex items-center justify-center text-indigo-400 font-bold text-xl">
+          <i class="fa-solid fa-vial-circle-check"></i>
+        </div>
+        <div>
+          <h1 class="font-bold text-lg text-white leading-tight flex items-center gap-2">
+            PromptHarness
+            <span class="text-xs font-semibold px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">v2.4 Engine</span>
+          </h1>
+          <p class="text-xs text-slate-400">Client-Side LLM Testbed & Dataset Converter</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-4">
+        <div id="creditBadge"></div>
+        <button onclick="openPaywallModal()" class="px-3.5 py-1.5 text-xs font-medium rounded-lg bg-gradient-to-r from-amber-500 to-orange-500 text-slate-950 font-semibold hover:brightness-110 transition shadow-lg shadow-orange-500/10 flex items-center gap-1.5">
+          <i class="fa-solid fa-bolt"></i> Upgrade Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Body -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col gap-6">
+    
+    <!-- Navigation Tabs -->
+    <div class="flex border-b border-slate-800 gap-2 overflow-x-auto">
+      <button id="tabBtnMatrix" onclick="switchTab('matrix')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-indigo-500 text-indigo-400 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-cubes"></i> 1. Prompt Matrix Expander
+      </button>
+      <button id="tabBtnConvert" onclick="switchTab('convert')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-[#fa-arrow-right-arrow-left]"></i> 2. Multi-Format Dataset Converter
+      </button>
+      <button id="tabBtnSanitize" onclick="switchTab('sanitize')" class="px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition whitespace-nowrap">
+        <i class="fa-solid fa-broom"></i> 3. JSONL Repair & Sanitizer
+      </button>
+    </div>
+
+    <!-- TAB 1: PROMPT MATRIX EXPANDER -->
+    <div id="tabMatrix" class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+      <!-- Inputs Column -->
+      <div class="lg:col-span-5 flex flex-col gap-4 bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
+        <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+          <i class="fa-solid fa-sliders text-indigo-400"></i> Matrix Configuration
+        </h2>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">System Prompt (Optional)</label>
+          <textarea id="matrixSystem" rows="2" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono" placeholder="You are an expert software evaluation assistant."></textarea>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-400 mb-1">User Prompt Template (Supports {{vars}})</label>
+          <textarea id="matrixTemplate" rows="4" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono" placeholder="Analyze the following {{language}} code for {{vulnerability_type}} vulnerability:
+
+{{code_snippet}}"></textarea>
+        </div>
+
+        <div>
+          <div class="flex justify-between items-center mb-1">
+            <label class="text-xs font-semibold text-slate-400">Variables Vector (JSON Format)</label>
+            <button onclick="loadSampleMatrixVars() text-indigo-400 hover:underline text-[11px]">Load Sample Vars</button>
+          </div>
+          <textarea id="matrixVars" rows="6" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono" placeholder="{
+  &quot;language&quot;: [&quot;Python&quot;, &quot;JavaScript&quot;],
+  &quot;vulnerability_type&quot;: [&quot;SQLi&quot;, &quot;XSS&quot;],
+  &quot;code_snippet&quot;: [&quot;db.execute(query)&quot;, &quot;innerHTML = val&quot;]
+}"></textarea>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Target Schema</label>
+            <select id="matrixOutputFormat" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="openai">OpenAI Messages JSONL</option>
+              <option value="alpaca">Alpaca Instruction JSON</option>
+              <option value="chatml">ChatML JSONL</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Expansion Mode</label>
+            <select id="matrixExpansionMode" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none focus:border-indigo-500">
+              <option value="cartesian">Cartesian (All Combinations)</option>
+              <option value="zip">Zip (Row-by-Row Index)</option>
+            </select>
+          </div>
+        </div>
+
+        <button onclick="runMatrixExpansion()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
+          <i class="fa-solid fa-bolt-lightning"></i> Expand & Generate Matrix
+        </button>
+      </div>
+
+      <!-- Output Column -->
+      <div class="lg:col-span-7 flex flex-col gap-4 bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
+        <div class="flex justify-between items-center">
+          <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-rectangle-list text-indigo-400"></i> Matrix Testbed Output
+          </h2>
+          <div class="flex items-center gap-2">
+            <button onclick="copyOutput('matrixOutputText')" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-regular fa-copy"></i> Copy
+            </button>
+            <button onclick="downloadOutput('matrixOutputText', 'prompt_matrix.jsonl')" class="px-3 py-1.5 text-xs bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-download"></i> Download
+            </button>
+          </div>
+        </div>
+
+        <!-- Metrics Summary -->
+        <div id="matrixMetrics" class="grid grid-cols-3 gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-center text-xs">
+          <div>
+            <span class="text-slate-500 block">Total Matrix Prompts</span>
+            <span id="matrixCount" class="font-bold text-slate-200 text-base">0</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Est. Total Tokens</span>
+            <span id="matrixTokens" class="font-bold text-indigo-400 text-base">0</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Est. API Cost (GPT-4o)</span>
+            <span id="matrixCost" class="font-bold text-emerald-400 text-base">$0.0000</span>
+          </div>
+        </div>
+
+        <textarea id="matrixOutputText" readonly rows="18" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 font-mono focus:outline-none resize-none" placeholder="Expanded prompts will appear here in selected schema..."></textarea>
+      </div>
+    </div>
+
+    <!-- TAB 2: DATASET FORMAT CONVERTER -->
+    <div id="tabConvert" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+      <div class="lg:col-span-6 flex flex-col gap-4 bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
+        <div class="flex justify-between items-center">
+          <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-file-import text-indigo-400"></i> Source Dataset Input
+          </h2>
+          <button onclick="loadSampleDataset()" class="text-indigo-400 hover:underline text-xs">Load Sample Dataset</button>
+        </div>
+
+        <textarea id="convertInputText" rows="16" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 font-mono focus:outline-none" placeholder="Paste JSONL, Alpaca JSON array, ChatML text, or raw CSV data here..."></textarea>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Source Format</label>
+            <select id="convertSourceFormat" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none border-slate-800">
+              <option value="auto">Auto-Detect Format</option>
+              <option value="openai">OpenAI Messages (JSONL)</option>
+              <option value="alpaca">Alpaca (JSON Array)</option>
+              <option value="chatml">ChatML Text Format</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-400 mb-1">Target Target Format</label>
+            <select id="convertTargetFormat" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-2.5 text-xs text-slate-200 focus:outline-none border-slate-800">
+              <option value="alpaca">Alpaca JSON Array</option>
+              <option value="openai">OpenAI Messages JSONL</option>
+              <option value="anthropic">Anthropic Messages API JSON</option>
+              <option value="chatml">ChatML Raw Text</option>
+              <option value="csv">Structured CSV</option>
+            </select>
+          </div>
+        </div>
+
+        <button onclick="runDatasetConversion()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
+          <i class="fa-solid fa-arrows-rotate"></i> Transform & Convert Format
+        </button>
+      </div>
+
+      <div class="lg:col-span-6 flex flex-col gap-4 bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
+        <div class="flex justify-between items-center">
+          <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-file-export text-indigo-400"></i> Transformed Output
+          </h2>
+          <div class="flex items-center gap-2">
+            <button onclick="copyOutput('convertOutputText')" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-regular fa-copy"></i> Copy
+            </button>
+            <button onclick="downloadOutput('convertOutputText', 'transformed_dataset.jsonl')" class="px-3 py-1.5 text-xs bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-download"></i> Download
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-center text-xs">
+          <div>
+            <span class="text-slate-500 block">Converted Rows</span>
+            <span id="convertRowCount" class="font-bold text-slate-200 text-base">0</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Est. Total Tokens</span>
+            <span id="convertTokenCount" class="font-bold text-indigo-400 text-base">0</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Detected System</span>
+            <span id="convertDetectedFormat" class="font-bold text-emerald-400 text-xs truncate uppercase">-</span>
+          </div>
+        </div>
+
+        <textarea id="convertOutputText" readonly rows="18" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 font-mono focus:outline-none resize-none" placeholder="Converted dataset output will appear here..."></textarea>
+      </div>
+    </div>
+
+    <!-- TAB 3: JSONL REPAIR & SANITIZER -->
+    <div id="tabSanitize" class="hidden grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+      <div class="lg:col-span-6 flex flex-col gap-4 bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
+        <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+          <i class="fa-solid fa-wand-magic-sparkles text-indigo-400"></i> Corrupted JSONL / Log Input
+        </h2>
+
+        <textarea id="sanitizeInputText" rows="16" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 font-mono focus:outline-none" placeholder="Paste dirty, malformed JSONL or dataset with empty rows, trailing commas, or whitespace issue..."></textarea>
+
+        <div class="grid grid-cols-2 gap-2 text-xs text-slate-300">
+          <label class="flex items-center gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 cursor-pointer">
+            <input type="checkbox" id="optDeduplicate" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+            Deduplicate Identical Entries
+          </label>
+          <label class="flex items-center gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 cursor-pointer">
+            <input type="checkbox" id="optTrim" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+            Trim Excess Whitespace
+          </label>
+          <label class="flex items-center gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 cursor-pointer">
+            <input type="checkbox" id="optRemoveEmpty" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+            Remove Empty / Blank Messages
+          </label>
+          <label class="flex items-center gap-2 bg-slate-950 p-2.5 rounded-xl border border-slate-800 cursor-pointer">
+            <input type="checkbox" id="optFixSyntax" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+            Fix Trailing Commas & Quotes
+          </label>
+        </div>
+
+        <button onclick="runSanitization()" class="w-full py-3 bg-indigo-600 hover:bg-indigo-500 text-white rounded-xl font-semibold text-sm transition flex items-center justify-center gap-2 shadow-lg shadow-indigo-600/20">
+          <i class="fa-solid fa-filter-circle-xmark"></i> Repair & Sanitize Dataset
+        </button>
+      </div>
+
+      <div class="lg:col-span-6 flex flex-col gap-4 bg-slate-900/50 p-5 rounded-2xl border border-slate-800">
+        <div class="flex justify-between items-center">
+          <h2 class="text-sm font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+            <i class="fa-solid fa-shield-check text-indigo-400"></i> Clean Dataset Output
+          </h2>
+          <div class="flex items-center gap-2">
+            <button onclick="copyOutput('sanitizeOutputText')" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-regular fa-copy"></i> Copy
+            </button>
+            <button onclick="downloadOutput('sanitizeOutputText', 'cleaned_dataset.jsonl')" class="px-3 py-1.5 text-xs bg-indigo-600/20 hover:bg-indigo-600/30 text-indigo-300 border border-indigo-500/30 rounded-lg transition flex items-center gap-1.5">
+              <i class="fa-solid fa-download"></i> Download
+            </button>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-3 gap-3 p-3 bg-slate-950/60 rounded-xl border border-slate-800 text-center text-xs">
+          <div>
+            <span class="text-slate-500 block">Valid Lines Kept</span>
+            <span id="sanCleanCount" class="font-bold text-emerald-400 text-base">0</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Dropped / Fixed</span>
+            <span id="sanDroppedCount" class="font-bold text-rose-400 text-base">0</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block">Duplicates Removed</span>
+            <span id="sanDupCount" class="font-bold text-amber-400 text-base">0</span>
+          </div>
+        </div>
+
+        <textarea id="sanitizeOutputText" readonly rows="18" class="w-full bg-slate-950 border border-slate-800 rounded-xl p-3 text-xs text-slate-300 font-mono focus:outline-none resize-none" placeholder="Sanitized JSONL dataset will appear here..."></textarea>
+      </div>
+    </div>
+
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative flex flex-col gap-5">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-300 text-sm">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-2xl bg-amber-500/10 border border-amber-500/30 text-amber-400 flex items-center justify-center mx-auto text-2xl font-bold">
+          <i class="fa-solid fa-crown"></i>
+        </div>
+        <h3 class="text-xl font-bold text-white">Upgrade to Pro Harness</h3>
+        <p class="text-xs text-slate-400">You have used your free transformation run. Unlock unlimited local matrix generation and dataset conversions.</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3">
+        <div class="p-4 rounded-xl border border-indigo-500/30 bg-indigo-500/10 flex justify-between items-center">
+          <div>
+            <div class="font-bold text-sm text-white">Early Bird Lifetime</div>
+            <div class="text-xs text-slate-400">One-time payment • Lifetime updates</div>
+          </div>
+          <a href="" target="_blank" class="px-4 py-2 bg-indigo-600 hover:bg-indigo-500 text-white rounded-lg font-bold text-xs shadow-lg shadow-indigo-600/30 transition">
+            $5 One-Time
+          </a>
+        </div>
+
+        <div class="p-4 rounded-xl border border-slate-800 bg-slate-950 flex justify-between items-center">
+          <div>
+            <div class="font-bold text-sm text-white">Pro Unlimited</div>
+            <div class="text-xs text-slate-400">Billed monthly</div>
+          </div>
+          <a href="" target="_blank" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg font-bold text-xs transition">
+            $9 / mo
+          </a>
+        </div>
+      </div>
+
+      <div class="border-t border-slate-800 pt-4">
+        <label class="block text-xs font-semibold text-slate-400 mb-2">Have a Promo Code?</label>
+        <div class="flex gap-2">
+          <input type="text" id="promoInput" placeholder="Enter PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 uppercase focus:outline-none focus:border-indigo-500">
+          <button onclick="verifyPromoCode()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-semibold rounded-lg transition">
+            Redeem
+          </button>
+        </div>
+        <p id="promoError" class="text-[11px] text-rose-400 mt-1 hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-900 bg-slate-950 py-4 text-center text-xs text-slate-600">
+    PromptHarness Engine • 100% Client-Side In-Browser Execution • Zero Server Logs
+  </footer>
+
+  <script>
+    // --- CREDIT SYSTEM LOGIC ---
+    function getRunsRemaining() {
+      const stored = localStorage.getItem('app_runs_remaining');
+      if (stored === null) {
+        localStorage.setItem('app_runs_remaining', '1');
+        return 1;
+      }
+      return parseInt(stored, 10);
+    }
+
+    function renderCreditBadge() {
+      const runs = getRunsRemaining();
+      const badge = document.getElementById('creditBadge');
+      if (runs >= 900000) {
+        badge.innerHTML = '<span class="px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 rounded-full text-xs font-semibold flex items-center gap-1.5"><i class="fa-solid fa-crown text-emerald-400"></i> Pro Lifetime</span>';
+      } else {
+        badge.innerHTML = `<span class="px-3 py-1 bg-indigo-500/10 text-indigo-400 border border-indigo-500/30 rounded-full text-xs font-semibold flex items-center gap-1.5"><i class="fa-solid fa-bolt text-indigo-400"></i> Free Run: ${runs} left</span>`;
+      }
+    }
+
+    function consumeCreditOrBlock() {
+      const runs = getRunsRemaining();
+      if (runs <= 0) {
+        openPaywallModal();
+        return false;
+      }
+      if (runs < 900000) {
+        localStorage.setItem('app_runs_remaining', (runs - 1).toString());
+      }
+      renderCreditBadge();
+      return true;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function verifyPromoCode() {
+      const val = document.getElementById('promoInput').value.trim().toUpperCase();
+      const err = document.getElementById('promoError');
+      if (val === 'PRO5' || val === 'PRO20') {
+        localStorage.setItem('app_runs_remaining', '999999');
+        renderCreditBadge();
+        closePaywallModal();
+        alert('Access Granted: Pro Lifetime License Activated!');
+      } else {
+        err.innerText = 'Invalid code. Use PRO5 or PRO20 for instant access.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    // --- TAB SWITCHING ---
+    function switchTab(tab) {
+      ['matrix', 'convert', 'sanitize'].forEach(t => {
+        const tabEl = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+        const btnEl = document.getElementById('tabBtn' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          tabEl.classList.remove('hidden');
+          btnEl.className = 'px-4 py-2.5 text-sm font-medium border-b-2 border-indigo-500 text-indigo-400 flex items-center gap-2 transition whitespace-nowrap';
+        } else {
+          tabEl.classList.add('hidden');
+          btnEl.className = 'px-4 py-2.5 text-sm font-medium border-b-2 border-transparent text-slate-400 hover:text-slate-200 flex items-center gap-2 transition whitespace-nowrap';
+        }
+      });
+    }
+
+    // --- HELPER: TOKEN ESTIMATION (APPROX BPE 4 CHARS/TOKEN) ---
+    function estimateTokens(str) {
+      if (!str) return 0;
+      return Math.ceil(str.trim().length / 3.8);
+    }
+
+    // --- TAB 1: MATRIX EXPANDER LOGIC ---
+    function loadSampleMatrixVars() {
+      document.getElementById('matrixSystem').value = 'You are a senior security researcher analyzing code.';
+      document.getElementById('matrixTemplate').value = 'Check the following {{language}} function for potential {{vulnerability}} vulnerabilities:\n\n```{{language}}\n{{code}}\n```';
+      document.getElementById('matrixVars').value = JSON.stringify({
+        "language": ["python", "javascript"],
+        "vulnerability": ["SQL Injection", "Cross-Site Scripting"],
+        "code": ["db.execute('SELECT * FROM users WHERE id=' + user_id)", "document.write(userInput)"]
+      }, null, 2);
+    }
+
+    function runMatrixExpansion() {
+      if (!consumeCreditOrBlock()) return;
+
+      const systemPrompt = document.getElementById('matrixSystem').value.trim();
+      const template = document.getElementById('matrixTemplate').value.trim();
+      const rawVars = document.getElementById('matrixVars').value.trim();
+      const outputSchema = document.getElementById('matrixOutputFormat').value;
+      const mode = document.getElementById('matrixExpansionMode').value;
+
+      if (!template) {
+        alert('Please enter a user prompt template.');
+        return;
+      }
+
+      let varsObj = {};
+      try {
+        varsObj = rawVars ? JSON.parse(rawVars) : {};
+      } catch(e) {
+        alert('Invalid Variables JSON: ' + e.message);
+        return;
+      }
+
+      const keys = Object.keys(varsObj);
+      let combinations = [];
+
+      if (keys.length === 0) {
+        combinations = [{}];
+      } else if (mode === 'cartesian') {
+        function generateCartesian(index, current) {
+          if (index === keys.length) {
+            combinations.push(current);
+            return;
+          }
+          const key = keys[index];
+          const values = Array.isArray(varsObj[key]) ? varsObj[key] : [varsObj[key]];
+          for (const val of values) {
+            generateCartesian(index + 1, { ...current, [key]: val });
+          }
+        }
+        generateCartesian(0, {});
+      } else {
+        // Zip mode
+        const maxLength = Math.max(...keys.map(k => Array.isArray(varsObj[k]) ? varsObj[k].length : 1));
+        for (let i = 0; i < maxLength; i++) {
+          let item = {};
+          keys.forEach(k => {
+            const arr = Array.isArray(varsObj[k]) ? varsObj[k] : [varsObj[k]];
+            item[k] = arr[i % arr.length];
+          });
+          combinations.push(item);
+        }
+      }
+
+      const results = combinations.map(combo => {
+        let renderedUser = template;
+        Object.keys(combo).forEach(key => {
+          const regex = new RegExp('{{\\s*' + key + '\\s*}}', 'g');
+          renderedUser = renderedUser.replace(regex, combo[key]);
+        });
+
+        if (outputSchema === 'openai') {
+          const messages = [];
+          if (systemPrompt) messages.push({ role: 'system', content: systemPrompt });
+          messages.push({ role: 'user', content: renderedUser });
+          return JSON.stringify({ messages });
+        } else if (outputSchema === 'alpaca') {
+          return JSON.stringify({
+            instruction: systemPrompt || 'Follow user prompt.',
+            input: renderedUser,
+            output: ''
+          });
+        } else {
+          // ChatML
+          let chatml = '';
+          if (systemPrompt) chatml += `<|im_start|>system\n${systemPrompt}<|im_end|>\n`;
+          chatml += `<|im_start|>user\n${renderedUser}<|im_end|>\n<|im_start|>assistant\n`;
+          return chatml;
+        }
+      });
+
+      const finalOutput = outputSchema === 'alpaca' ? `[
+${results.map(r => '  ' + r).join(',
+')}
+]` : results.join('
+');
+      document.getElementById('matrixOutputText').value = finalOutput;
+
+      // Metrics
+      const totalCount = combinations.length;
+      const totalTokens = estimateTokens(finalOutput);
+      const estimatedCost = ((totalTokens / 1000000) * 2.50).toFixed(4);
+
+      document.getElementById('matrixCount').innerText = totalCount;
+      document.getElementById('matrixTokens').innerText = totalTokens.toLocaleString();
+      document.getElementById('matrixCost').innerText = '$' + estimatedCost;
+    }
+
+    // --- TAB 2: DATASET CONVERTER LOGIC ---
+    function loadSampleDataset() {
+      const sample = [
+        { role: 'system', content: 'You are a helpful coding assistant.' },
+        { role: 'user', content: 'How do I reverse a string in Python?' },
+        { role: 'assistant', content: 'Use slice notation: `s[::-1]`.' }
+      ];
+      document.getElementById('convertInputText').value = JSON.stringify({ messages: sample }) + '\n' + 
+        JSON.stringify({ messages: [
+          { role: 'system', content: 'You are a math tutor.' },
+          { role: 'user', content: 'What is 12 squared?' },
+          { role: 'assistant', content: '12 squared is 144.' }
+        ]});
+    }
+
+    function runDatasetConversion() {
+      if (!consumeCreditOrBlock()) return;
+
+      const raw = document.getElementById('convertInputText').value.trim();
+      const targetFormat = document.getElementById('convertTargetFormat').value;
+      if (!raw) {
+        alert('Please enter dataset content to convert.');
+        return;
+      }
+
+      const lines = raw.split('
+').map(l => l.trim()).filter(Boolean);
+      let parsedItems = [];
+      let detectedType = 'Unknown';
+
+      // Attempt parse as JSON Array (Alpaca)
+      if (raw.startsWith('[') && raw.endsWith(']')) {
+        try {
+          const arr = JSON.parse(raw);
+          parsedItems = arr.map(item => ({
+            system: item.instruction || item.system || '',
+            user: item.input || item.user || item.prompt || '',
+            assistant: item.output || item.response || item.completion || ''
+          }));
+          detectedType = 'Alpaca Array';
+        } catch(e) {}
+      }
+
+      // Attempt parse as JSONL (OpenAI Messages)
+      if (parsedItems.length === 0) {
+        try {
+          const rows = lines.map(l => JSON.parse(l));
+          if (rows[0] && rows[0].messages) {
+            parsedItems = rows.map(r => {
+              let sys = '', usr = '', ast = '';
+              r.messages.forEach(m => {
+                if (m.role === 'system') sys = m.content;
+                if (m.role === 'user') usr = m.content;
+                if (m.role === 'assistant') ast = m.content;
+              });
+              return { system: sys, user: usr, assistant: ast };
+            });
+            detectedType = 'OpenAI JSONL';
+          }
+        } catch(e) {}
+      }
+
+      // Fallback CSV or line parser
+      if (parsedItems.length === 0) {
+        parsedItems = lines.map((l, i) => ({
+          system: 'System default context',
+          user: l,
+          assistant: ''
+        }));
+        detectedType = 'Plain Text / Raw Lines';
+      }
+
+      // Format to Target
+      let output = '';
+      if (targetFormat === 'openai') {
+        output = parsedItems.map(item => {
+          const msgs = [];
+          if (item.system) msgs.push({ role: 'system', content: item.system });
+          msgs.push({ role: 'user', content: item.user });
+          if (item.assistant) msgs.push({ role: 'assistant', content: item.assistant });
+          return JSON.stringify({ messages: msgs });
+        }).join('
+');
+      } else if (targetFormat === 'alpaca') {
+        const alpacaList = parsedItems.map(item => ({
+          instruction: item.system || 'Answer user request.',
+          input: item.user,
+          output: item.assistant
+        }));
+        output = JSON.stringify(alpacaList, null, 2);
+      } else if (targetFormat === 'anthropic') {
+        const anthropicList = parsedItems.map(item => ({
+          system: item.system,
+          messages: [
+            { role: 'user', content: item.user },
+            ...(item.assistant ? [{ role: 'assistant', content: item.assistant }] : [])
+          ]
+        }));
+        output = JSON.stringify(anthropicList, null, 2);
+      } else if (targetFormat === 'chatml') {
+        output = parsedItems.map(item => {
+          let res = '';
+          if (item.system) res += `<|im_start|>system\n${item.system}<|im_end|>\n`;
+          res += `<|im_start|>user\n${item.user}<|im_end|>\n`;
+          if (item.assistant) res += `<|im_start|>assistant\n${item.assistant}<|im_end|>`;
+          return res;
+        }).join('
+---
+');
+      } else if (targetFormat === 'csv') {
+        output = 'system,user,assistant\n' + parsedItems.map(i => 
+          `"${(i.system||'').replace(/"/g, '""')}","${(i.user||'').replace(/"/g, '""')}","${(i.assistant||'').replace(/"/g, '""')}"`
+        ).join('
+');
+      }
+
+      document.getElementById('convertOutputText').value = output;
+      document.getElementById('convertRowCount').innerText = parsedItems.length;
+      document.getElementById('convertTokenCount').innerText = estimateTokens(output).toLocaleString();
+      document.getElementById('convertDetectedFormat').innerText = detectedType;
+    }
+
+    // --- TAB 3: SANITIZER LOGIC ---
+    function runSanitization() {
+      if (!consumeCreditOrBlock()) return;
+
+      const raw = document.getElementById('sanitizeInputText').value;
+      const optDedup = document.getElementById('optDeduplicate').checked;
+      const optTrim = document.getElementById('optTrim').checked;
+      const optRemoveEmpty = document.getElementById('optRemoveEmpty').checked;
+      const optFixSyntax = document.getElementById('optFixSyntax').checked;
+
+      if (!raw.trim()) {
+        alert('Please paste dataset lines to sanitize.');
+        return;
+      }
+
+      const lines = raw.split('
+');
+      let cleanLines = [];
+      let droppedCount = 0;
+      let dupCount = 0;
+      const seen = new Set();
+
+      lines.forEach(line => {
+        let l = line;
+        if (optTrim) l = l.trim();
+        if (!l && optRemoveEmpty) {
+          droppedCount++;
+          return;
+        }
+
+        if (optFixSyntax) {
+          // Remove trailing commas before json parse
+          l = l.replace(/,\s*$/, '');
+        }
+
+        try {
+          const parsed = JSON.parse(l);
+          const normalized = JSON.stringify(parsed);
+          if (optDedup) {
+            if (seen.has(normalized)) {
+              dupCount++;
+              return;
+            }
+            seen.add(normalized);
+          }
+          cleanLines.push(normalized);
+        } catch(e) {
+          if (optFixSyntax) {
+            // Try fixing single quotes to double quotes if naive
+            try {
+              const fixed = l.replace(/'/g, '"');
+              const parsed = JSON.parse(fixed);
+              const normalized = JSON.stringify(parsed);
+              cleanLines.push(normalized);
+              return;
+            } catch(err) {}
+          }
+          droppedCount++;
+        }
+      });
+
+      const resultText = cleanLines.join('
+');
+      document.getElementById('sanitizeOutputText').value = resultText;
+      document.getElementById('sanCleanCount').innerText = cleanLines.length;
+      document.getElementById('sanDroppedCount').innerText = droppedCount;
+      document.getElementById('sanDupCount').innerText = dupCount;
+    }
+
+    // --- UTILITIES ---
+    function copyOutput(id) {
+      const text = document.getElementById(id).value;
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        alert('Copied to clipboard!');
+      });
+    }
+
+    function downloadOutput(id, filename) {
+      const text = document.getElementById(id).value;
+      if (!text) return;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Initialize Badge
+    renderCreditBadge();
+  </script>
+</body>
+</html>
