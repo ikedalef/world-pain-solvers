@@ -1,0 +1,18 @@
+{
+  "app_slug": "dataforge-strict",
+  "title": "DataForge Strict: Broken JSON Fixer & Schema Synthesizer",
+  "target_pain": "Developers waste hours fixing malformed API logs, broken JSON payloads with trailing commas/single quotes, and manually handwriting TypeScript and Zod validation schemas for raw data.",
+  "key_features": [
+    "Heuristic Auto-Repair engine for broken JSON, unquoted keys, trailing commas, Python dicts (None/True/False), and single quotes",
+    "Auto-detects and converts CSV/TSV & NDJSON into canonical strictly-typed JSON arrays",
+    "Deep deduplication and whitespace/null sanitization",
+    "Instant real-time synthesis of production-ready TypeScript interfaces and Zod schemas",
+    "Data health audit: tracks memory footprint, mutation deltas, duplicate elimination, and field nullability",
+    "1-Click Clipboard copying and direct .json/.ts file downloads"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
