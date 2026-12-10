@@ -47,12 +47,14 @@ def get_usable_model_pool():
         models = []
 
     preferred = [
+        "gemini-3.8-flash",
+        "gemini-3.7-flash",
+        "gemini-3.6-flash",
         "gemini-3.5-flash",
         "gemini-flash-latest",
         "gemini-3.1-flash-preview",
         "gemini-2.5-pro",
-        "gemini-pro-latest",
-        "gemini-3.6-flash"
+        "gemini-pro-latest"
     ]
     pool = [m for m in preferred if m in models]
     for m in models:
@@ -117,15 +119,30 @@ Output strictly valid JSON with keys:
 
     for model_name in model_pool:
         print(f"[Execution] Generating real tool with: {model_name}")
+        res = None
+        last_error = None
+        # Transient Gemini errors (503 overloaded / 429 rate limit) must not
+        # kill the whole run: retry each model a few times with backoff.
+        for attempt in range(3):
+            try:
+                model = genai.GenerativeModel(
+                    model_name=model_name,
+                    generation_config={
+                        "response_mime_type": "application/json",
+                        "temperature": 0.2
+                    }
+                )
+                res = model.generate_content(prompt)
+                break
+            except Exception as e:
+                last_error = e
+                print(f"[Warn] Model {model_name} attempt {attempt + 1}/3 failed: {str(e)[:100]}")
+                if attempt < 2:
+                    time.sleep(15 * (attempt + 1))
+        if res is None:
+            print(f"[Warn] Model {model_name} failed after 3 attempts: {str(last_error)[:100]}")
+            continue
         try:
-            model = genai.GenerativeModel(
-                model_name=model_name,
-                generation_config={
-                    "response_mime_type": "application/json",
-                    "temperature": 0.2
-                }
-            )
-            res = model.generate_content(prompt)
             raw_dict = extract_safe_json(res.text)
             app_data = SolvedAppSchema(**raw_dict)
 
@@ -151,3 +168,4 @@ Output strictly valid JSON with keys:
 
 if __name__ == "__main__":
     generate_solution_app()
+
