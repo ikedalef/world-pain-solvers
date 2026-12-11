@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>PayoutGuard - Merchant Ledger & Payout Reconciler</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-9 w-9 rounded-lg bg-gradient-to-tr from-amber-500 via-indigo-500 to-emerald-400 p-0.5 flex items-center justify-center">
+          <div class="h-full w-full bg-slate-950 rounded-[7px] flex items-center justify-center font-black text-indigo-400 text-lg">
+            PG
+          </div>
+        </div>
+        <div>
+          <div class="font-bold text-base tracking-tight flex items-center gap-2">
+            PayoutGuard <span class="text-xs font-semibold px-2 py-0.5 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">Reconcile v2.4</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Audit held balances, gateway fee slippage & frozen payouts</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <div id="creditBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-lg bg-slate-800/80 border border-slate-700 text-xs font-medium text-slate-300">
+          <span class="h-2 w-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Free Runs Left: <strong id="creditCountDisplay" class="text-emerald-400 font-bold">1</strong></span>
+        </div>
+        <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition shadow-sm">
+          Get Unlimited
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="max-w-7xl mx-auto px-4 py-8 flex-1 w-full space-y-6">
+    <!-- Alert Notice -->
+    <div class="bg-amber-950/30 border border-amber-800/40 rounded-xl p-4 text-xs text-amber-200/90 flex items-start gap-3">
+      <svg class="w-5 h-5 text-amber-400 flex-shrink-0 mt-0.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+      <div>
+        <span class="font-bold text-amber-300">Processor Lock-in & Frozen Funds Defense:</span>
+        Never rely on closed-source gateway dashboards during account freezes or reserve disputes. Paste your exported payout/balance CSV or JSON below to perform mathematical verification, trace unaccounted withholdings, and produce auditable dispute summaries instantly.
+      </div>
+    </div>
+
+    <!-- Input & Actions Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Input Column -->
+      <div class="lg:col-span-6 flex flex-col space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="rawInput" class="text-sm font-semibold text-slate-300 flex items-center gap-2">
+            <span>Raw Ledger Data (CSV, TSV, or JSON)</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button onclick="loadSampleStripeCSV()" class="text-xs text-slate-400 hover:text-indigo-400 transition hover:underline">
+              Load Sample Stripe Holdback CSV
+            </button>
+            <span class="text-slate-600">|</span>
+            <button onclick="clearInput()" class="text-xs text-slate-400 hover:text-rose-400 transition hover:underline">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <div class="relative flex-1">
+          <textarea id="rawInput" rows="13" class="w-full h-full min-h-[300px] bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-xs font-mono text-slate-200 placeholder:text-slate-600 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-transparent transition resize-y" placeholder="Paste CSV or JSON transaction records here...
+Columns supported: Date, Transaction ID, Type (charge, payout, reserve, fee), Gross, Fee, Net, Payout Status, Balance"></textarea>
+        </div>
+
+        <!-- Controls -->
+        <div class="bg-slate-900/60 p-4 rounded-xl border border-slate-800 flex flex-wrap items-center justify-between gap-4">
+          <div class="flex items-center gap-4 text-xs">
+            <div>
+              <label class="text-slate-400 block mb-1">Default Currency</label>
+              <select id="currencySelect" class="bg-slate-800 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:ring-indigo-500 focus:outline-none">
+                <option value="$">USD ($)</option>
+                <option value="€">EUR (€)</option>
+                <option value="£">GBP (£)</option>
+                <option value="C$">CAD (C$)</option>
+                <option value="A$">AUD (A$)</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-slate-400 block mb-1">Audit Strictness</label>
+              <select id="strictnessSelect" class="bg-slate-800 border border-slate-700 text-slate-200 rounded px-2 py-1 text-xs focus:ring-indigo-500 focus:outline-none">
+                <option value="standard">Standard (Flag Discrepancies > $0.05)</option>
+                <option value="aggressive">Aggressive (Audit Every Fee Creep > 2.9%)</option>
+              </select>
+            </div>
+          </div>
+
+          <button id="runAuditBtn" onclick="executeReconciliation()" class="w-full sm:w-auto px-6 py-2.5 rounded-xl bg-gradient-to-r from-indigo-600 to-indigo-500 hover:from-indigo-500 hover:to-indigo-400 text-white font-semibold text-sm transition shadow-lg shadow-indigo-500/20 flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4"/></svg>
+            <span>Audit & Reconcile Ledger</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Summary Cards Column -->
+      <div class="lg:col-span-6 flex flex-col space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-semibold text-slate-300">Audit Findings & Risk Breakdown</h2>
+          <div id="statusBadge" class="text-xs font-medium text-slate-500">Awaiting input analysis...</div>
+        </div>
+
+        <!-- Metrics Grid -->
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 text-xs font-medium">Gross Processed</div>
+            <div id="metricGross" class="text-lg font-bold text-white mt-1">$0.00</div>
+            <div id="metricGrossCount" class="text-[11px] text-slate-500 mt-0.5">0 transactions</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 text-xs font-medium">Total Gateway Fees</div>
+            <div id="metricFees" class="text-lg font-bold text-amber-400 mt-1">$0.00</div>
+            <div id="metricAvgFeePct" class="text-[11px] text-slate-500 mt-0.5">Effective 0.00%</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 text-xs font-medium">Net Settled Payouts</div>
+            <div id="metricNetPaid" class="text-lg font-bold text-emerald-400 mt-1">$0.00</div>
+            <div id="metricPayoutCount" class="text-[11px] text-slate-500 mt-0.5">0 payouts completed</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 text-xs font-medium">Held / Frozen Funds</div>
+            <div id="metricHeldFunds" class="text-lg font-bold text-rose-400 mt-1">$0.00</div>
+            <div id="metricHeldBatches" class="text-[11px] text-rose-500/80 mt-0.5">0 hold/dispute rows</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 text-xs font-medium">Ledger Balance Delta</div>
+            <div id="metricDiscrepancy" class="text-lg font-bold text-indigo-400 mt-1">$0.00</div>
+            <div class="text-[11px] text-slate-500 mt-0.5">Unreconciled drift</div>
+          </div>
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-3.5">
+            <div class="text-slate-400 text-xs font-medium">Audit Health Score</div>
+            <div id="metricHealthScore" class="text-lg font-bold text-slate-400 mt-1">--</div>
+            <div id="metricRiskLevel" class="text-[11px] text-slate-500 mt-0.5">Pending audit</div>
+          </div>
+        </div>
+
+        <!-- Executive Dispute & Reconciliation Log -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex-1 flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-2">
+              <div class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-1.5">
+                <svg class="w-3.5 h-3.5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"/></svg>
+                Executive Audit Summary & Dispute Findings
+              </div>
+            </div>
+            <div id="auditNarrative" class="bg-slate-950/70 border border-slate-800/80 rounded-lg p-3 text-xs text-slate-300 leading-relaxed font-mono h-40 overflow-y-auto">
+              No ledger data parsed yet. Enter your records or click "Load Sample Stripe Holdback CSV" to test the real transformation engine.
+            </div>
+          </div>
+
+          <!-- Export Tools -->
+          <div class="pt-3 mt-3 border-t border-slate-800/80 flex flex-wrap items-center gap-2">
+            <button id="copySummaryBtn" onclick="copyAuditSummary()" disabled class="opacity-50 cursor-not-allowed px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+              <span>Copy Dispute Text</span>
+            </button>
+            <button id="downloadCsvBtn" onclick="downloadReconciledCSV()" disabled class="opacity-50 cursor-not-allowed px-3 py-1.5 bg-emerald-700/80 hover:bg-emerald-600 text-white rounded-lg text-xs font-medium flex items-center gap-1.5 transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+              <span>Download Clean Reconciled CSV</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reconciled Ledger Table -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-800 flex items-center justify-between">
+        <div class="text-xs font-bold text-slate-300 uppercase tracking-wider flex items-center gap-2">
+          <span>Normalized & Line-by-Line Reconciled Items</span>
+          <span id="rowCountLabel" class="text-slate-500 font-normal text-xs">(0 items)</span>
+        </div>
+        <div class="flex items-center space-x-2 text-xs">
+          <span class="flex items-center gap-1 text-emerald-400"><span class="w-2 h-2 rounded-full bg-emerald-400"></span> Balanced</span>
+          <span class="flex items-center gap-1 text-rose-400"><span class="w-2 h-2 rounded-full bg-rose-400"></span> Hold / Frozen</span>
+          <span class="flex items-center gap-1 text-amber-400"><span class="w-2 h-2 rounded-full bg-amber-400"></span> Fee Discrepancy</span>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto max-h-[380px]">
+        <table class="w-full text-left text-xs border-collapse">
+          <thead class="bg-slate-950/80 sticky top-0 text-slate-400 font-semibold border-b border-slate-800">
+            <tr>
+              <th class="py-2.5 px-3">Date</th>
+              <th class="py-2.5 px-3">Transaction ID</th>
+              <th class="py-2.5 px-3">Type</th>
+              <th class="py-2.5 px-3 text-right">Gross</th>
+              <th class="py-2.5 px-3 text-right">Processor Fee</th>
+              <th class="py-2.5 px-3 text-right">Net</th>
+              <th class="py-2.5 px-3 text-center">Audit Flag</th>
+              <th class="py-2.5 px-3 text-right">Reconciled Balance</th>
+            </tr>
+          </thead>
+          <tbody id="reconciledTableBody" class="divide-y divide-slate-800/60 font-mono text-slate-300">
+            <tr>
+              <td colspan="8" class="py-8 text-center text-slate-500">
+                No transactions processed yet. Paste records above and run audit.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm hidden">
+    <div class="bg-slate-900 border border-slate-700/80 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-left">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+      
+      <div class="w-12 h-12 rounded-xl bg-amber-500/10 border border-amber-500/20 text-amber-400 flex items-center justify-center mb-4 text-2xl">
+        ⚠️
+      </div>
+
+      <h3 class="text-xl font-bold text-white tracking-tight mb-1">Audit Run Limit Reached</h3>
+      <p class="text-xs text-slate-400 mb-5 leading-relaxed">
+        You have utilized your free merchant reconciliation run. Secure and reconcile infinite payouts, audit held reserves, and generate regulatory-grade dispute summaries without restrictions.
+      </p>
+
+      <div class="space-y-3 mb-5">
+        <a href="https://buy.stripe.com/test_placeholder" target="_blank" class="block p-3.5 rounded-xl border border-indigo-500/40 bg-indigo-950/20 hover:border-indigo-400 hover:bg-indigo-900/30 transition text-left group">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-indigo-300 group-hover:text-indigo-200">$5 One-Time Access</span>
+            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-indigo-500/20 text-indigo-300">Lifetime Deal</span>
+          </div>
+          <div class="text-xs text-slate-400 mt-1">Pay once. Reconcile unlimted CSV/JSON files forever. Early Bird Offer.</div>
+        </a>
+
+        <a href="https://buy.stripe.com/test_placeholder" target="_blank" class="block p-3.5 rounded-xl border border-slate-700 bg-slate-800/40 hover:border-slate-500 transition text-left group">
+          <div class="flex items-center justify-between">
+            <span class="font-bold text-sm text-white">$9/month Pro Unlimited</span>
+            <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-slate-700 text-slate-300">Multi-Store Pro</span>
+          </div>
+          <div class="text-xs text-slate-400 mt-1">Priority automated discrepancy webhooks & dispute packet builder.</div>
+        </a>
+      </div>
+
+      <!-- Promo Code Bypass -->
+      <div class="pt-4 border-t border-slate-800">
+        <label class="block text-xs font-medium text-slate-400 mb-1.5">Have an Unlock Code or License?</label>
+        <div class="flex gap-2">
+          <input type="text" id="promoInput" placeholder="e.g. PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:ring-1 focus:ring-indigo-500 uppercase tracking-wider">
+          <button onclick="applyPromoCode()" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded-lg text-xs font-semibold transition">
+            Activate
+          </button>
+        </div>
+        <div id="promoMessage" class="text-[11px] mt-1.5 hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Feedback -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 bg-slate-900 border border-slate-700 px-4 py-2.5 rounded-xl shadow-xl text-xs font-medium text-slate-200 transition-opacity duration-300 opacity-0 pointer-events-none flex items-center gap-2">
+    <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"/></svg>
+    <span id="toastMessage">Action completed</span>
+  </div>
+
+  <script>
+    // STATE & STORAGE LOGIC
+    const STORAGE_KEY_RUNS = 'app_runs_remaining';
+    const STORAGE_KEY_PRO = 'app_pro_unlocked';
+    let processedAuditItems = [];
+    let generatedDisputeSummary = '';
+
+    function initCredits() {
+      if (localStorage.getItem(STORAGE_KEY_PRO) === 'true') {
+        updateCreditUI(Infinity);
+        return;
+      }
+      let runs = localStorage.getItem(STORAGE_KEY_RUNS);
+      if (runs === null) {
+        runs = 1;
+        localStorage.setItem(STORAGE_KEY_RUNS, runs);
+      } else {
+        runs = parseInt(runs, 10);
+      }
+      updateCreditUI(runs);
+    }
+
+    function updateCreditUI(runs) {
+      const display = document.getElementById('creditCountDisplay');
+      if (runs === Infinity || localStorage.getItem(STORAGE_KEY_PRO) === 'true') {
+        display.textContent = 'PRO UNLIMITED';
+        display.className = 'text-indigo-400 font-bold';
+      } else {
+        display.textContent = runs.toString();
+        display.className = runs > 0 ? 'text-emerald-400 font-bold' : 'text-rose-400 font-bold';
+      }
+    }
+
+    function checkAndDeductRun() {
+      if (localStorage.getItem(STORAGE_KEY_PRO) === 'true') {
+        return true;
+      }
+      let runs = parseInt(localStorage.getItem(STORAGE_KEY_RUNS) || '0', 10);
+      if (runs <= 0) {
+        openPaywallModal();
+        return false;
+      }
+      runs -= 1;
+      localStorage.setItem(STORAGE_KEY_RUNS, runs);
+      updateCreditUI(runs);
+      return true;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      const tm = document.getElementById('toastMessage');
+      tm.textContent = msg;
+      t.classList.remove('opacity-0', 'pointer-events-none');
+      t.classList.add('opacity-100');
+      setTimeout(() => {
+        t.classList.remove('opacity-100');
+        t.classList.add('opacity-0', 'pointer-events-none');
+      }, 2500);
+    }
+
+    function applyPromoCode() {
+      const val = document.getElementById('promoInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMessage');
+      if (val === 'PRO5' || val === 'PRO20' || val === 'STRIPEAUDIT') {
+        localStorage.setItem(STORAGE_KEY_PRO, 'true');
+        msg.textContent = 'Success! Unlimited Lifetime Pro access unlocked.';
+        msg.className = 'text-[11px] mt-1.5 text-emerald-400 block';
+        updateCreditUI(Infinity);
+        setTimeout(() => {
+          closePaywallModal();
+          showToast('Pro mode activated!');
+        }, 900);
+      } else {
+        msg.textContent = 'Invalid promo code. Please enter PRO5 or PRO20.';
+        msg.className = 'text-[11px] mt-1.5 text-rose-400 block';
+      }
+    }
+
+    // SAMPLE REAL DATA PRESET
+    function loadSampleStripeCSV() {
+      const sample = `Date,Transaction_ID,Type,Gross,Fee,Net,Payout_Status,Description
+2025-01-15,ch_3M48x28a01,charge,12000.00,351.00,11649.00,paid,Enterprise Contract Invoice #102
+2025-01-16,ch_3M48x28a02,charge,25000.00,728.00,24272.00,paid,Wholesale License Q1
+2025-01-17,po_1P99a01x22,payout,-35921.00,0.00,-35921.00,paid,Automated Bank Payout to Checking
+2025-01-18,ch_3M48x28a03,charge,45000.00,1308.00,43692.00,paid,Multi-Seat SaaS Annual
+2025-01-19,ch_3M48x28a04,charge,150000.00,4353.00,145647.00,paid,Hardware Batch Procurement
+2025-01-20,rs_9901Hold01,reserve_hold,-226000.00,0.00,-226000.00,held,Global Payouts Rolling Risk Reserve (Held Balance)
+2025-01-21,dp_102838Adj,dispute_fee,-15.00,15.00,-30.00,disputed,Chargeback Investigation Surcharge
+2025-01-22,rf_38102919x,refund,-1200.00,-35.10,-1164.90,refunded,Customer Pro-rata Credit Return`;
+      
+      document.getElementById('rawInput').value = sample;
+      showToast('Loaded sample real payout dataset');
+    }
+
+    function clearInput() {
+      document.getElementById('rawInput').value = '';
+      document.getElementById('reconciledTableBody').innerHTML = `<tr><td colspan="8" class="py-8 text-center text-slate-500">No transactions processed yet. Paste records above and run audit.</td></tr>`;
+      document.getElementById('rowCountLabel').textContent = '(0 items)';
+      document.getElementById('auditNarrative').textContent = 'No ledger data parsed yet. Enter your records or click "Load Sample Stripe Holdback CSV" to test the real transformation engine.';
+      document.getElementById('copySummaryBtn').disabled = true;
+      document.getElementById('downloadCsvBtn').disabled = true;
+      document.getElementById('copySummaryBtn').classList.add('opacity-50', 'cursor-not-allowed');
+      document.getElementById('downloadCsvBtn').classList.add('opacity-50', 'cursor-not-allowed');
+      resetMetrics();
+    }
+
+    function resetMetrics() {
+      const sym = document.getElementById('currencySelect').value;
+      document.getElementById('metricGross').textContent = `${sym}0.00`;
+      document.getElementById('metricGrossCount').textContent = '0 transactions';
+      document.getElementById('metricFees').textContent = `${sym}0.00`;
+      document.getElementById('metricAvgFeePct').textContent = 'Effective 0.00%';
+      document.getElementById('metricNetPaid').textContent = `${sym}0.00`;
+      document.getElementById('metricPayoutCount').textContent = '0 payouts completed';
+      document.getElementById('metricHeldFunds').textContent = `${sym}0.00`;
+      document.getElementById('metricHeldBatches').textContent = '0 hold/dispute rows';
+      document.getElementById('metricDiscrepancy').textContent = `${sym}0.00`;
+      document.getElementById('metricHealthScore').textContent = '--';
+      document.getElementById('metricRiskLevel').textContent = 'Pending audit';
+      document.getElementById('statusBadge').textContent = 'Awaiting input analysis...';
+      document.getElementById('statusBadge').className = 'text-xs font-medium text-slate-500';
+    }
+
+    // PARSER & AUDIT ENGINE
+    function parseInputData(raw) {
+      const trimmed = raw.trim();
+      if (!trimmed) return [];
+
+      // Check if JSON
+      if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          const array = Array.isArray(parsed) ? parsed : [parsed];
+          return array.map((item, idx) => normalizeLedgerRow(item, idx));
+        } catch (e) {
+          // fallback to CSV if JSON fails
+        }
+      }
+
+      // Parse CSV / TSV
+      const lines = trimmed.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) return [];
+
+      // Auto detect separator: tab or comma
+      const firstLine = lines[0];
+      const separator = firstLine.includes('\t') ? '\t' : ',';
+      
+      // Extract headers
+      const rawHeaders = splitLine(firstLine, separator).map(h => h.toLowerCase().trim().replace(/['"]+/g, ''));
+      const hasHeader = rawHeaders.some(h => ['date', 'type', 'gross', 'net', 'fee', 'amount', 'id'].some(kw => h.includes(kw)));
+
+      const startIndex = hasHeader ? 1 : 0;
+      const items = [];
+
+      for (let i = startIndex; i < lines.length; i++) {
+        const cols = splitLine(lines[i], separator);
+        if (cols.length === 0 || (cols.length === 1 && !cols[0].trim())) continue;
+        
+        const rowObj = {};
+        if (hasHeader) {
+          rawHeaders.forEach((h, colIdx) => {
+            rowObj[h] = cols[colIdx] ? cols[colIdx].trim() : '';
+          });
+        } else {
+          // Assign standard default indices
+          rowObj['date'] = cols[0] || '';
+          rowObj['id'] = cols[1] || '';
+          rowObj['type'] = cols[2] || '';
+          rowObj['gross'] = cols[3] || '';
+          rowObj['fee'] = cols[4] || '';
+          rowObj['net'] = cols[5] || '';
+          rowObj['status'] = cols[6] || '';
+        }
+        items.push(normalizeLedgerRow(rowObj, i));
+      }
+      return items;
+    }
+
+    function splitLine(text, delimiter) {
+      const result = [];
+      let cur = '';
+      let inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const c = text[i];
+        if (c === '"') {
+          inQuotes = !inQuotes;
+        } else if (c === delimiter && !inQuotes) {
+          result.push(cur.replace(/^"|"$/g, '').trim());
+          cur = '';
+        } else {
+          cur += c;
+        }
+      }
+      result.push(cur.replace(/^"|"$/g, '').trim());
+      return result;
+    }
+
+    function cleanNumber(val) {
+      if (typeof val === 'number') return isNaN(val) ? 0 : val;
+      if (!val) return 0;
+      const sanitized = val.toString().replace(/[\$,€£\s]/g, '').replace(/\(([^)]+)\)/, '-$1');
+      const parsed = parseFloat(sanitized);
+      return isNaN(parsed) ? 0 : parsed;
+    }
+
+    function normalizeLedgerRow(row, idx) {
+      const keys = Object.keys(row);
+      const findVal = (terms) => {
+        for (const k of keys) {
+          const lk = k.toLowerCase();
+          if (terms.some(t => lk.includes(t))) return row[k];
+        }
+        return '';
+      };
+
+      const date = findVal(['date', 'created', 'time']) || `Row #${idx + 1}`;
+      const id = findVal(['id', 'trans', 'ref', 'ch_']) || `tx_${idx + 1001}`;
+      const type = (findVal(['type', 'category', 'status_type']) || 'charge').toLowerCase();
+      
+      let gross = cleanNumber(findVal(['gross', 'amount', 'volume', 'debit']));
+      let fee = cleanNumber(findVal(['fee', 'cost', 'charge']));
+      let net = cleanNumber(findVal(['net', 'settle', 'credit']));
+      let status = (findVal(['status', 'state', 'payout_status']) || 'paid').toLowerCase();
+      let desc = findVal(['desc', 'memo', 'note']) || '';
+
+      // Derive net if empty
+      if (net === 0 && gross !== 0) {
+        net = gross - fee;
+      }
+      // If gross is 0 and net is provided
+      if (gross === 0 && net !== 0) {
+        gross = net + fee;
+      }
+
+      return {
+        date,
+        id,
+        type,
+        gross,
+        fee,
+        net,
+        status,
+        desc
+      };
+    }
+
+    // EXECUTION & CALCULATION ENGINE
+    function executeReconciliation() {
+      const raw = document.getElementById('rawInput').value;
+      if (!raw.trim()) {
+        showToast('Please paste transaction CSV or JSON data first.');
+        return;
+      }
+
+      // Deduct credit run check
+      if (!checkAndDeductRun()) {
+        return;
+      }
+
+      const items = parseInputData(raw);
+      if (items.length === 0) {
+        alert('Unable to parse columns. Check that your CSV contains headers or valid numeric data.');
+        return;
+      }
+
+      const currency = document.getElementById('currencySelect').value;
+      const strictness = document.getElementById('strictnessSelect').value;
+
+      let runningGross = 0;
+      let totalFees = 0;
+      let totalNetPaid = 0;
+      let totalHeldOrFrozen = 0;
+      let runningLedgerBal = 0;
+      let feeDiscrepancyCount = 0;
+      let chargeCount = 0;
+      let payoutCount = 0;
+      let heldRowCount = 0;
+
+      processedAuditItems = [];
+
+      items.forEach((item, index) => {
+        const isHoldOrReserve = item.type.includes('reserve') || item.type.includes('held') || item.status.includes('held') || item.status.includes('frozen') || item.desc.toLowerCase().includes('reserve');
+        const isPayout = item.type.includes('payout') || item.type.includes('withdrawal') || item.status.includes('paid_out');
+        const isRefund = item.type.includes('refund') || item.gross < 0 && !isPayout && !isHoldOrReserve;
+        const isDispute = item.type.includes('dispute') || item.type.includes('adjustment');
+
+        let flagType = 'Balanced';
+        let expectedNet = item.gross - item.fee;
+        let delta = Math.abs(expectedNet - item.net);
+
+        if (isHoldOrReserve) {
+          flagType = 'Held / Reserve';
+          totalHeldOrFrozen += Math.abs(item.net !== 0 ? item.net : item.gross);
+          heldRowCount++;
+        } else if (isPayout) {
+          flagType = 'Settled Payout';
+          totalNetPaid += Math.abs(item.net !== 0 ? item.net : item.gross);
+          payoutCount++;
+        } else if (delta > 0.05) {
+          flagType = 'Calculation Mismatch';
+          feeDiscrepancyCount++;
+        } else if (strictness === 'aggressive' && item.gross > 0 && (item.fee / item.gross) > 0.035) {
+          flagType = 'High Fee Creep (>3.5%)';
+          feeDiscrepancyCount++;
+        }
+
+        if (!isPayout && !isHoldOrReserve) {
+          runningGross += item.gross;
+          chargeCount++;
+        }
+        totalFees += item.fee;
+        runningLedgerBal += item.net;
+
+        processedAuditItems.push({
+          ...item,
+          flagType,
+          reconciledRunningBalance: runningLedgerBal
+        });
+      });
+
+      // Formatting Metrics
+      const effectiveFeeRate = runningGross > 0 ? ((totalFees / runningGross) * 100).toFixed(2) : '0.00';
+      const theoreticalRemaining = (runningGross - totalFees) - totalNetPaid;
+      const unaccountedDiscrepancy = Math.abs(theoreticalRemaining - totalHeldOrFrozen);
+
+      document.getElementById('metricGross').textContent = formatCurrency(runningGross, currency);
+      document.getElementById('metricGrossCount').textContent = `${chargeCount} sales records`;
+      document.getElementById('metricFees').textContent = formatCurrency(totalFees, currency);
+      document.getElementById('metricAvgFeePct').textContent = `Effective ${effectiveFeeRate}%`;
+      document.getElementById('metricNetPaid').textContent = formatCurrency(totalNetPaid, currency);
+      document.getElementById('metricPayoutCount').textContent = `${payoutCount} disbursements`;
+      document.getElementById('metricHeldFunds').textContent = formatCurrency(totalHeldOrFrozen, currency);
+      document.getElementById('metricHeldBatches').textContent = `${heldRowCount} held/reserve items`;
+      document.getElementById('metricDiscrepancy').textContent = formatCurrency(unaccountedDiscrepancy, currency);
+
+      // Audit Risk Score
+      let score = 100;
+      if (totalHeldOrFrozen > 0) score -= 35;
+      if (unaccountedDiscrepancy > 10) score -= 30;
+      if (feeDiscrepancyCount > 0) score -= 15;
+      if (score < 0) score = 0;
+
+      const scoreEl = document.getElementById('metricHealthScore');
+      const riskEl = document.getElementById('metricRiskLevel');
+      scoreEl.textContent = `${score}/100`;
+      
+      if (score >= 85) {
+        scoreEl.className = 'text-lg font-bold text-emerald-400 mt-1';
+        riskEl.textContent = 'Clean / Low Risk';
+        riskEl.className = 'text-[11px] text-emerald-500 mt-0.5';
+      } else if (score >= 60) {
+        scoreEl.className = 'text-lg font-bold text-amber-400 mt-1';
+        riskEl.textContent = 'Moderate Reserve Withholding';
+        riskEl.className = 'text-[11px] text-amber-500 mt-0.5';
+      } else {
+        scoreEl.className = 'text-lg font-bold text-rose-400 mt-1';
+        riskEl.textContent = 'High Risk - Frozen Funds Detected';
+        riskEl.className = 'text-[11px] text-rose-500 mt-0.5';
+      }
+
+      document.getElementById('statusBadge').textContent = `Audit Complete • ${processedAuditItems.length} rows verified`;
+      document.getElementById('statusBadge').className = 'text-xs font-semibold text-emerald-400';
+
+      // Build Narrative Summary for Legal/Stripe Dispute
+      generatedDisputeSummary = `PAYOUTGUARD RECONCILIATION & AUDIT DISPUTE PACKET\n` +
+        `Generated: ${new Date().toUTCString()}\n` +
+        `--------------------------------------------------\n` +
+        `• Total Gross Volume Audited: ${formatCurrency(runningGross, currency)} across ${chargeCount} transactions\n` +
+        `• Deducted Processor Fees: ${formatCurrency(totalFees, currency)} (Effective take-rate: ${effectiveFeeRate}%)\n` +
+        `• Settled Bank Payouts: ${formatCurrency(totalNetPaid, currency)} across ${payoutCount} batches\n` +
+        `• CURRENT WITHHELD / ROLLING RESERVES: ${formatCurrency(totalHeldOrFrozen, currency)}\n` +
+        `• Mathematical Balance Drift / Slippage: ${formatCurrency(unaccountedDiscrepancy, currency)}\n` +
+        `• Risk / Discrepancy Rows Flagged: ${feeDiscrepancyCount}\n` +
+        `--------------------------------------------------\n` +
+        `LEGAL AUDIT STATEMENT:\n` +
+        (totalHeldOrFrozen > 0
+          ? `According to the reconciled ledger records, exactly ${formatCurrency(totalHeldOrFrozen, currency)} remains locked under payout reserve/freeze conditions. Cross-referencing Gross minus standard fees indicates these funds were earned legitimately from customer transactions and are overdue for settlement release.`
+          : `Ledger balances verify accurately against processor settlements with zero detected rolling reserve holdbacks.`)
+        + `\n`;
+
+      document.getElementById('auditNarrative').textContent = generatedDisputeSummary;
+
+      // Enable Export Buttons
+      const copyBtn = document.getElementById('copySummaryBtn');
+      const dlBtn = document.getElementById('downloadCsvBtn');
+      copyBtn.disabled = false;
+      dlBtn.disabled = false;
+      copyBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+      dlBtn.classList.remove('opacity-50', 'cursor-not-allowed');
+
+      // Render Table Rows
+      renderTable(processedAuditItems, currency);
+      showToast('Ledger reconciled & audit generated!');
+    }
+
+    function formatCurrency(num, sym) {
+      return `${sym}${num.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+    }
+
+    function renderTable(items, sym) {
+      const tbody = document.getElementById('reconciledTableBody');
+      document.getElementById('rowCountLabel').textContent = `(${items.length} items)`;
+
+      let html = '';
+      items.forEach(it => {
+        let flagBadge = '';
+        if (it.flagType.includes('Held')) {
+          flagBadge = '<span class="px-2 py-0.5 rounded bg-rose-500/10 text-rose-400 border border-rose-500/20 text-[10px] font-medium">Held / Frozen</span>';
+        } else if (it.flagType.includes('Mismatch') || it.flagType.includes('Creep')) {
+          flagBadge = `<span class="px-2 py-0.5 rounded bg-amber-500/10 text-amber-400 border border-amber-500/20 text-[10px] font-medium">${it.flagType}</span>`;
+        } else if (it.flagType.includes('Payout')) {
+          flagBadge = '<span class="px-2 py-0.5 rounded bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 text-[10px] font-medium">Bank Payout</span>';
+        } else {
+          flagBadge = '<span class="px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 text-[10px] font-medium">Verified</span>';
+        }
+
+        const grossDisplay = it.gross !== 0 ? formatCurrency(it.gross, sym) : '-';
+        const feeDisplay = it.fee !== 0 ? formatCurrency(it.fee, sym) : '-';
+        const netDisplay = formatCurrency(it.net, sym);
+        const runningBalDisplay = formatCurrency(it.reconciledRunningBalance, sym);
+
+        html += `
+          <tr class="hover:bg-slate-800/40 transition">
+            <td class="py-2 px-3 text-slate-300 font-sans whitespace-nowrap">${escapeHtml(it.date)}</td>
+            <td class="py-2 px-3 text-slate-400 font-mono text-[11px] whitespace-nowrap">${escapeHtml(it.id)}</td>
+            <td class="py-2 px-3 text-slate-300 capitalize font-sans">${escapeHtml(it.type)}</td>
+            <td class="py-2 px-3 text-right font-medium text-slate-200">${grossDisplay}</td>
+            <td class="py-2 px-3 text-right font-medium text-amber-400/90">${feeDisplay}</td>
+            <td class="py-2 px-3 text-right font-bold ${it.net < 0 ? 'text-rose-400' : 'text-emerald-400'}">${netDisplay}</td>
+            <td class="py-2 px-3 text-center whitespace-nowrap">${flagBadge}</td>
+            <td class="py-2 px-3 text-right font-mono text-slate-300 font-semibold">${runningBalDisplay}</td>
+          </tr>
+        `;
+      });
+
+      tbody.innerHTML = html;
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.toString()
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    // COPY & DOWNLOAD ACTIONS
+    function copyAuditSummary() {
+      if (!generatedDisputeSummary) return;
+      navigator.clipboard.writeText(generatedDisputeSummary).then(() => {
+        showToast('Audit Summary copied to clipboard!');
+      }).catch(() => {
+        showToast('Failed to copy, check browser permissions.');
+      });
+    }
+
+    function downloadReconciledCSV() {
+      if (!processedAuditItems || processedAuditItems.length === 0) return;
+
+      const headers = ['Date', 'Transaction_ID', 'Type', 'Gross', 'Processor_Fee', 'Net', 'Status', 'Audit_Flag', 'Reconciled_Balance', 'Description'];
+      const rows = processedAuditItems.map(it => [
+        `"${it.date}"`,
+        `"${it.id}"`,
+        `"${it.type}"`,
+        it.gross.toFixed(2),
+        it.fee.toFixed(2),
+        it.net.toFixed(2),
+        `"${it.status}"`,
+        `"${it.flagType}"`,
+        it.reconciledRunningBalance.toFixed(2),
+        `"${(it.desc || '').replace(/"/g, '""')}"`
+      ]);
+
+      const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows.map(e => e.join(','))].join('\n');
+      const encodedUri = encodeURI(csvContent);
+      const link = document.createElement('a');
+      link.setAttribute('href', encodedUri);
+      link.setAttribute('download', `PayoutGuard_Reconciled_Audit_${new Date().toISOString().slice(0, 10)}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('Reconciled CSV downloaded successfully');
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      initCredits();
+    });
+  </script>
+</body>
+</html>

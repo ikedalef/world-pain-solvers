@@ -1,0 +1,17 @@
+{
+  "app_slug": "merchant-payout-reconciler-audit",
+  "title": "PayoutGuard: Stripe & Merchant Payout Ledger Reconciler",
+  "target_pain": "Payment processors like Stripe, PayPal, and merchant gateways silently withhold rolling reserves, levy opaque dispute fees, and freeze global payouts—leaving founders and finance teams scrambling to calculate stranded balances, fee leakage, and exact payout reconciliation across messy CSV exports.",
+  "key_features": [
+    "Raw CSV/TSV/JSON Payout Parser: Automatically recognizes Stripe, Shopify, PayPal, and custom payout ledger exports",
+    "Rolling Reserve & Holdback Detector: Discovers held balances, escrow withholdings, and stranded funds across payout cycles",
+    "Silent Fee & Slippage Audit: Computes exact effective processor take-rates, unannounced rate hikes, and chargeback penalties",
+    "Running Balance Ledger Verification: Reconciles math discrepancy between Gross Volume, Processor Cut, and Settled Payouts",
+    "Instant Clean Export: 1-click download of standardized audit-grade CSV and executive dispute summary report"
+  ],
+  "category": "Fintech & Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
