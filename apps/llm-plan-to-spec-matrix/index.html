@@ -1,0 +1,670 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM Plan-to-Spec & Execution Matrix Transformer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617',
+              900: '#0f172a',
+              850: '#131d36',
+              800: '#1e293b'
+            }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="bg-indigo-600/20 text-indigo-400 p-2 rounded-lg border border-indigo-500/30">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-6 9l2 2 4-4" /></svg>
+        </div>
+        <div>
+          <h1 class="text-sm font-semibold tracking-wide text-white uppercase">SpecMatrix <span class="text-xs text-indigo-400 font-normal lowercase">v1.2</span></h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Transform chaotic LLM plans into real actionable task matrices</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-4">
+        <div id="creditBadge" class="inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>Free Run: <strong id="creditCountDisplay">1</strong> left</span>
+        </div>
+        <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-md bg-indigo-600 hover:bg-indigo-500 text-white transition-all shadow-sm shadow-indigo-600/30">
+          Upgrade Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 py-8 space-y-6">
+
+    <!-- Description -->
+    <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-850 pb-6">
+      <div>
+        <h2 class="text-2xl font-bold tracking-tight text-white">LLM Plan & Architecture De-Jargonizer</h2>
+        <p class="text-sm text-slate-400 mt-1 max-w-2xl">
+          Paste arbitrary walls of text produced by ChatGPT, Claude, or DeepSeek. SpecMatrix strips conversational fluff, categorizes phases, calculates estimated complexity, and formats Jira/Linear-ready task tables.
+        </p>
+      </div>
+      <div class="flex items-center space-x-2 shrink-0">
+        <button type="button" onclick="loadSampleData()" class="text-xs px-3 py-2 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition">
+          Load Sample LLM Plan
+        </button>
+        <button type="button" onclick="clearInput()" class="text-xs px-3 py-2 bg-slate-850 hover:bg-slate-800 text-slate-400 rounded border border-slate-700 transition">
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <!-- Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Input Panel (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col space-y-3">
+        <div class="flex items-center justify-between">
+          <label for="rawLlmInput" class="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center space-x-1.5">
+            <span>Raw LLM Plan / Text Dump</span>
+          </label>
+          <span id="charCounter" class="text-xs text-slate-500">0 chars</span>
+        </div>
+        <div class="relative flex-1 min-h-[380px]">
+          <textarea id="rawLlmInput" oninput="updateCharCount()" placeholder="Paste dense markdown, project recommendations, or multi-step LLM plans here..." class="w-full h-full min-h-[380px] p-3 text-xs font-mono bg-slate-900 border border-slate-800 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-slate-200 resize-y leading-relaxed placeholder:text-slate-600"></textarea>
+        </div>
+
+        <!-- Controls -->
+        <div class="bg-slate-900/60 p-3.5 rounded-lg border border-slate-850 space-y-3">
+          <div class="text-xs font-medium text-slate-300">Transformation Configuration</div>
+          <div class="grid grid-cols-2 gap-2 text-xs text-slate-400">
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="optStripIntro" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0" />
+              <span>Strip AI Chatter & Boilerplate</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="optCalcPoints" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0" />
+              <span>Estimate Story Points</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="optHighlightJargon" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0" />
+              <span>Extract Buzzword Glossary</span>
+            </label>
+            <label class="flex items-center space-x-2 cursor-pointer">
+              <input type="checkbox" id="optDetectRisks" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0" />
+              <span>Flag Technical Risks</span>
+            </label>
+          </div>
+          <button type="button" onclick="handleTransform()" class="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-500 active:scale-[0.99] text-white font-medium text-sm rounded-md shadow-lg shadow-indigo-600/30 flex items-center justify-center space-x-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+            <span>Extract Spec & Action Matrix</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Output Panel (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col space-y-3">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2 border-b border-slate-800 w-full pb-2">
+            <button type="button" onclick="switchTab('tasks')" id="tabBtn-tasks" class="tab-btn text-xs font-medium px-3 py-1.5 rounded-md bg-indigo-600/20 text-indigo-300 border border-indigo-500/30">
+              Task Matrix (<span id="taskCountBadge">0</span>)
+            </button>
+            <button type="button" onclick="switchTab('brief')" id="tabBtn-brief" class="tab-btn text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent">
+              Exec Summary
+            </button>
+            <button type="button" onclick="switchTab('jargon')" id="tabBtn-jargon" class="tab-btn text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent">
+              Jargon & Risk Audit
+            </button>
+            <button type="button" onclick="switchTab('csv')" id="tabBtn-csv" class="tab-btn text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent">
+              CSV Export View
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Viewport -->
+        <div class="bg-slate-900 border border-slate-800 rounded-lg p-4 min-h-[460px] flex flex-col justify-between">
+          
+          <!-- Empty State -->
+          <div id="emptyState" class="flex-1 flex flex-col items-center justify-center text-center p-8 text-slate-500">
+            <svg class="w-12 h-12 mb-3 stroke-slate-700" fill="none" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+            <p class="text-sm font-medium text-slate-400">No Matrix Generated Yet</p>
+            <p class="text-xs text-slate-600 mt-1 max-w-sm">Paste an unreadable LLM plan or load the sample data to generate an actionable engineering breakdown.</p>
+          </div>
+
+          <!-- Output Container -->
+          <div id="outputContainer" class="hidden flex-1 space-y-4">
+            
+            <!-- TAB 1: Tasks Interactive Matrix -->
+            <div id="tabContent-tasks" class="space-y-4">
+              <div class="flex items-center justify-between text-xs text-slate-400">
+                <span id="statsSummaryText">Calculated Story Points: 0</span>
+                <span class="text-[11px] text-slate-500">Click checkbox to mark done</span>
+              </div>
+              <div id="tasksList" class="space-y-3 max-h-[420px] overflow-y-auto pr-1 text-xs"></div>
+            </div>
+
+            <!-- TAB 2: Executive Brief -->
+            <div id="tabContent-brief" class="hidden space-y-3">
+              <div class="p-3 bg-slate-950/80 rounded border border-slate-800 text-xs text-slate-300 leading-relaxed font-sans space-y-2.5">
+                <h4 class="font-bold text-indigo-400 uppercase text-[11px] tracking-wider">1-Minute Executive Digest</h4>
+                <p id="briefSummary" class="text-slate-300"></p>
+                <div class="mt-3 pt-3 border-t border-slate-800/80 grid grid-cols-2 gap-2 text-[11px]">
+                  <div><strong class="text-slate-400">Key Target:</strong> <span id="briefTarget" class="text-slate-200">-</span></div>
+                  <div><strong class="text-slate-400">Estimated Total Effort:</strong> <span id="briefEffort" class="text-slate-200">-</span></div>
+                </div>
+              </div>
+              <div class="p-3 bg-slate-950/40 rounded border border-slate-850 text-xs space-y-2">
+                <div class="font-semibold text-slate-300 text-[11px] uppercase tracking-wide">Cleaned Plan Markdown:</div>
+                <pre id="cleanedMarkdownOutput" class="p-2.5 bg-slate-950 rounded text-slate-400 font-mono text-[11px] overflow-x-auto max-h-56 whitespace-pre-wrap"></pre>
+              </div>
+            </div>
+
+            <!-- TAB 3: Jargon & Risk Audit -->
+            <div id="tabContent-jargon" class="hidden space-y-3">
+              <div class="p-3 bg-slate-950/80 rounded border border-slate-800 space-y-2">
+                <h4 class="text-xs font-semibold text-amber-400 uppercase tracking-wider">Identified Technical Risks & Vague Assumptions</h4>
+                <ul id="risksList" class="text-xs text-slate-300 space-y-1.5 list-disc list-inside"></ul>
+              </div>
+              <div class="p-3 bg-slate-950/80 rounded border border-slate-800 space-y-2">
+                <h4 class="text-xs font-semibold text-indigo-400 uppercase tracking-wider">AI Buzzword & Overhead Audit</h4>
+                <div id="buzzwordCloud" class="flex flex-wrap gap-1.5"></div>
+              </div>
+            </div>
+
+            <!-- TAB 4: Raw CSV View -->
+            <div id="tabContent-csv" class="hidden space-y-3">
+              <div class="flex justify-between items-center text-xs text-slate-400">
+                <span>Linear / Jira / GitHub Project compatible format</span>
+              </div>
+              <textarea id="csvOutput" readonly class="w-full h-72 p-2.5 text-[11px] font-mono bg-slate-950 text-slate-300 rounded border border-slate-800 focus:outline-none resize-none leading-normal"></textarea>
+            </div>
+          </div>
+
+          <!-- Action Toolbar Footer -->
+          <div id="actionBar" class="hidden pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+            <div class="text-xs text-slate-400" id="exportStatus">Ready for export</div>
+            <div class="flex items-center space-x-2">
+              <button type="button" onclick="copyActiveTabContent()" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 rounded border border-slate-700 font-medium transition flex items-center space-x-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z" /></svg>
+                <span>Copy Current</span>
+              </button>
+              <button type="button" onclick="downloadCsv()" class="px-3 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 text-white rounded font-medium shadow transition flex items-center space-x-1">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
+                <span>Download CSV</span>
+              </button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/80 backdrop-blur-sm hidden p-4">
+    <div class="bg-slate-900 border border-slate-700 max-w-md w-full rounded-xl p-6 shadow-2xl relative text-left">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-slate-200">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+      </button>
+
+      <div class="inline-flex items-center space-x-2 px-2.5 py-1 rounded-md text-xs font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 mb-3">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" /></svg>
+        <span>Free Limit Reached</span>
+      </div>
+
+      <h3 class="text-xl font-bold text-white tracking-tight">Unlock SpecMatrix Unlimited</h3>
+      <p class="text-xs text-slate-300 mt-1.5 leading-relaxed">
+        You have used your free runs. Transform unlimited dense LLM prompt dumps, unblock planning sessions, and export Jira specs instantly.
+      </p>
+
+      <!-- Pricing options -->
+      <div class="mt-4 space-y-2.5">
+        <a href="#buy-now" onclick="handleBuyClick('$5 Lifetime')" class="block p-3 rounded-lg border border-indigo-500 bg-indigo-950/30 hover:bg-indigo-900/40 transition group">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-white group-hover:text-indigo-300">$5 One-Time (Lifetime Access - Early Bird)</div>
+              <div class="text-[11px] text-slate-400">Full unlimited local conversions, CSV exports & risk filters.</div>
+            </div>
+            <span class="text-xs font-bold px-2 py-1 bg-indigo-600 text-white rounded">Get $5</span>
+          </div>
+        </a>
+
+        <a href="#buy-now" onclick="handleBuyClick('$9/mo Pro')" class="block p-3 rounded-lg border border-slate-700 bg-slate-850/50 hover:bg-slate-800 transition group">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-xs font-bold text-slate-200 group-hover:text-white">$9/month (Pro Unlimited)</div>
+              <div class="text-[11px] text-slate-400">Includes team webhook dispatch & upcoming Linear sync.</div>
+            </div>
+            <span class="text-xs font-bold px-2 py-1 bg-slate-700 group-hover:bg-slate-600 text-white rounded">Select</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Promo code unlock -->
+      <div class="mt-5 pt-4 border-t border-slate-800">
+        <label class="block text-xs font-medium text-slate-400 mb-1.5">Have an early access or team code?</label>
+        <div class="flex space-x-2">
+          <input type="text" id="promoCodeInput" placeholder="e.g. PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-700 rounded px-2.5 py-1.5 text-xs text-white uppercase tracking-wider focus:outline-none focus:border-indigo-500" />
+          <button type="button" onclick="applyPromoCode()" class="px-3 py-1.5 bg-slate-700 hover:bg-slate-600 text-white text-xs font-medium rounded transition">Redeem</button>
+        </div>
+        <p id="promoFeedback" class="text-[11px] mt-1 text-slate-400"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Javascript Logic -->
+  <script>
+    // Storage & Credits Configuration
+    const STORAGE_KEY = 'app_runs_remaining';
+    let runsRemaining = parseInt(localStorage.getItem(STORAGE_KEY));
+    if (isNaN(runsRemaining)) {
+      runsRemaining = 1; // 1 free run default
+      localStorage.setItem(STORAGE_KEY, runsRemaining.toString());
+    }
+
+    let activeTab = 'tasks';
+    let parsedData = {
+      tasks: [],
+      brief: '',
+      risks: [],
+      jargon: [],
+      cleanedMarkdown: '',
+      csvString: ''
+    };
+
+    function updateCreditDisplay() {
+      const display = document.getElementById('creditCountDisplay');
+      const badge = document.getElementById('creditBadge');
+      if (runsRemaining >= 9999) {
+        display.textContent = 'PRO Unlimited';
+        badge.className = 'inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/10 text-emerald-300 border border-emerald-500/30';
+      } else {
+        display.textContent = runsRemaining;
+        if (runsRemaining === 0) {
+          badge.className = 'inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-medium bg-rose-500/10 text-rose-300 border border-rose-500/30';
+        } else {
+          badge.className = 'inline-flex items-center space-x-1.5 px-3 py-1 rounded-full text-xs font-medium bg-amber-500/10 text-amber-300 border border-amber-500/30';
+        }
+      }
+    }
+    updateCreditDisplay();
+
+    function updateCharCount() {
+      const val = document.getElementById('rawLlmInput').value;
+      document.getElementById('charCounter').textContent = `${val.length} chars`;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function applyPromoCode() {
+      const code = document.getElementById('promoCodeInput').value.trim().toUpperCase();
+      const feedback = document.getElementById('promoFeedback');
+      if (code === 'PRO5' || code === 'PRO20') {
+        runsRemaining = 999999;
+        localStorage.setItem(STORAGE_KEY, runsRemaining.toString());
+        updateCreditDisplay();
+        feedback.className = 'text-[11px] mt-1 text-emerald-400';
+        feedback.textContent = 'Promo code applied! Pro Unlimited unlocked.';
+        setTimeout(() => {
+          closePaywallModal();
+          feedback.textContent = '';
+        }, 1200);
+      } else {
+        feedback.className = 'text-[11px] mt-1 text-rose-400';
+        feedback.textContent = 'Invalid promo code. Try "PRO5".';
+      }
+    }
+
+    function handleBuyClick(plan) {
+      // For demonstration of buy button event
+      console.log('Redirecting to checkout for:', plan);
+    }
+
+    function switchTab(tabName) {
+      activeTab = tabName;
+      ['tasks', 'brief', 'jargon', 'csv'].forEach(t => {
+        const content = document.getElementById(`tabContent-${t}`);
+        const btn = document.getElementById(`tabBtn-${t}`);
+        if (t === tabName) {
+          content.classList.remove('hidden');
+          btn.className = 'tab-btn text-xs font-medium px-3 py-1.5 rounded-md bg-indigo-600/20 text-indigo-300 border border-indigo-500/30';
+        } else {
+          content.classList.add('hidden');
+          btn.className = 'tab-btn text-xs font-medium px-3 py-1.5 rounded-md text-slate-400 hover:text-slate-200 border border-transparent';
+        }
+      });
+    }
+
+    // Sample LLM Dump directly addressing Ask HN pain
+    function loadSampleData() {
+      const sample = `Sure! Here is a comprehensive, production-ready, robust architectural plan to revamp your data layer and orchestrate services seamlessly.\n\n### Executive Introduction\nTo leverage industry best practices and harness modern cloud paradigms, we will orchestrate microservices across distributed boundaries while ensuring fault-tolerance and granular observability.\n\n### Phase 1: Foundation & Data Contracts\n1. Audit existing database schemas and catalog legacy foreign-key constraints.\n2. Design protobuf schema definitions for ingestion stream.\n3. Configure Apache Kafka cluster topic partitions with 3x replication factor.\n4. Implement Redis cluster cache tier with 15-minute TTL invalidation strategy.\n\n### Phase 2: Core Ingestion Service Pipeline\n* Build high-throughput Golang ingestion proxy to consume JSON payload events.\n* Write integration test suite verifying dead-letter queue behavior under load.\n* Configure OpenTelemetry distributed tracing spans for DB queries.\n* Set up schema validation middleware to reject malformed requests.\n\n### Phase 3: Reliability & Zero-Downtime Deployment\n1. Construct blue/green deployment pipeline via GitHub Actions and Helm charts.\n2. Implement circuit breaker patterns to prevent cascade failure during third-party API degradation.\n3. Conduct chaos engineering simulation to verify automated failover within 45 seconds.\n4. Write operational runbook for incident response on-call rotations.\n\nLet me know if you would like me to drill down into any of these granular paradigms!`;
+      document.getElementById('rawLlmInput').value = sample.replace(/\\n/g, '\n');
+      updateCharCount();
+    }
+
+    function clearInput() {
+      document.getElementById('rawLlmInput').value = '';
+      updateCharCount();
+    }
+
+    // Transformation Engine (100% Real Logic, no mock)
+    function handleTransform() {
+      const raw = document.getElementById('rawLlmInput').value.trim();
+      if (!raw) {
+        alert('Please enter or paste an LLM plan to transform.');
+        return;
+      }
+
+      if (runsRemaining <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      // Deduct run if not pro
+      if (runsRemaining < 9999) {
+        runsRemaining = Math.max(0, runsRemaining - 1);
+        localStorage.setItem(STORAGE_KEY, runsRemaining.toString());
+        updateCreditDisplay();
+      }
+
+      executePlanParser(raw);
+    }
+
+    function executePlanParser(rawText) {
+      const stripIntro = document.getElementById('optStripIntro').checked;
+      const calcPoints = document.getElementById('optCalcPoints').checked;
+      const highlightJargon = document.getElementById('optHighlightJargon').checked;
+      const detectRisks = document.getElementById('optDetectRisks').checked;
+
+      const buzzwordList = [
+        'leverage', 'orchestrate', 'paradigm', 'seamlessly', 'granular', 'robust',
+        'synergy', 'harness', 'holistic', 'cutting-edge', 'best-of-breed', 'ecosystem',
+        'streamline', 'frictionless', 'scalable', 'world-class', 'comprehensive'
+      ];
+
+      const riskKeywords = [
+        'third-party', 'failover', 'downtime', 'chaos', 'migration', 'legacy',
+        'concurrency', 'latency', 'untested', 'schema change', 'partitioning'
+      ];
+
+      // Step 1: Clean raw lines
+      let lines = rawText.split(/\r?\n/);
+      let cleanedLines = [];
+      let inFluff = true;
+
+      for (let line of lines) {
+        const trimmed = line.trim();
+        // Strip conversational AI preambles and sign-offs
+        if (stripIntro && inFluff) {
+          if (/^(sure|certainly|here is|here's|below is|i have created|great question|let's dive)/i.test(trimmed)) {
+            continue;
+          }
+          if (trimmed.startsWith('#') || /^\d+\./.test(trimmed) || trimmed.startsWith('*') || trimmed.startsWith('-')) {
+            inFluff = false;
+          } else if (trimmed.length > 0 && !trimmed.toLowerCase().includes('introduction')) {
+            inFluff = false;
+          }
+        }
+        if (stripIntro && /^(let me know|hope this helps|feel free to ask|cheers|good luck)/i.test(trimmed)) {
+          continue;
+        }
+        cleanedLines.push(line);
+      }
+
+      // Step 2: Extract Phases & Tasks
+      let currentPhase = 'Phase 1: Initial Setup';
+      let tasks = [];
+      let detectedRisks = [];
+      let detectedBuzzwords = new Set();
+
+      cleanedLines.forEach((line) => {
+        const trimmed = line.trim();
+        if (!trimmed) return;
+
+        // Check for phase/section header
+        const headerMatch = trimmed.match(/^(?:###?\s*|\*\*|Phase\s*\d+:?\s*)(.*?)(\*{2})?:?$/i);
+        if (headerMatch && !trimmed.startsWith('* ') && !trimmed.startsWith('- ') && !/^\d+\./.test(trimmed)) {
+          let headingTitle = headerMatch[1].replace(/^[#*\s]+|[#*\s]+$/g, '');
+          if (headingTitle.length > 2 && !headingTitle.toLowerCase().includes('introduction')) {
+            currentPhase = headingTitle;
+            return;
+          }
+        }
+
+        // Match task item: bullet or numbered list
+        const taskMatch = trimmed.match(/^(?:[0-9]+\.|[*-])\s+(.*)$/);
+        if (taskMatch) {
+          let taskDesc = taskMatch[1].replace(/\*\*/g, '').trim();
+          
+          // Check complexity heuristic
+          let points = 2;
+          let pLabel = 'Medium';
+          let pColor = 'amber';
+          const lower = taskDesc.toLowerCase();
+          if (lower.includes('audit') || lower.includes('write runbook') || lower.includes('catalog') || lower.includes('design')) {
+            points = 1;
+            pLabel = 'Low';
+            pColor = 'slate';
+          } else if (lower.includes('cluster') || lower.includes('chaos') || lower.includes('failover') || lower.includes('pipeline') || lower.includes('migration')) {
+            points = 5;
+            pLabel = 'High';
+            pColor = 'rose';
+          }
+
+          // Risk detection
+          if (detectRisks) {
+            riskKeywords.forEach(rk => {
+              if (lower.includes(rk)) {
+                detectedRisks.push(`Task "${taskDesc.slice(0, 35)}...": involves high-impact trigger '${rk}'`);
+              }
+            });
+          }
+
+          // Buzzword audit
+          if (highlightJargon) {
+            buzzwordList.forEach(bw => {
+              if (new RegExp('\\b' + bw + '\\b', 'i').test(lower)) {
+                detectedBuzzwords.add(bw);
+              }
+            });
+          }
+
+          tasks.push({
+            id: 'TASK-' + (tasks.length + 1).toString().padStart(3, '0'),
+            phase: currentPhase,
+            description: taskDesc,
+            points: calcPoints ? points : 1,
+            priority: pLabel,
+            priorityColor: pColor,
+            done: false
+          });
+        }
+      });
+
+      // Fallback if formatting was dense paragraphs instead of lists
+      if (tasks.length === 0) {
+        let pSentences = rawText.split(/[.!?]+/).map(s => s.trim()).filter(s => s.length > 15);
+        pSentences.slice(0, 8).forEach((st, idx) => {
+          tasks.push({
+            id: 'TASK-' + (idx + 1).toString().padStart(3, '0'),
+            phase: 'General Execution',
+            description: st,
+            points: 2,
+            priority: 'Medium',
+            priorityColor: 'amber',
+            done: false
+          });
+        });
+      }
+
+      // Step 3: Compute brief & summary stats
+      const totalPoints = tasks.reduce((acc, t) => acc + t.points, 0);
+      const totalPhases = new Set(tasks.map(t => t.phase)).size;
+      
+      parsedData.tasks = tasks;
+      parsedData.risks = [...new Set(detectedRisks)];
+      parsedData.jargon = Array.from(detectedBuzzwords);
+      parsedData.cleanedMarkdown = cleanedLines.filter(l => l.trim().length > 0).join('\n');
+
+      // Generate CSV string
+      let csvRows = ['Task ID,Phase,Summary,Story Points,Priority,Status'];
+      tasks.forEach(t => {
+        const cleanDesc = `"${t.description.replace(/"/g, '""')}"`;
+        const cleanPhase = `"${t.phase.replace(/"/g, '""')}"`;
+        csvRows.push(`${t.id},${cleanPhase},${cleanDesc},${t.points},${t.priority},To Do`);
+      });
+      parsedData.csvString = csvRows.join('\n');
+
+      // Render to DOM
+      renderOutput(totalPoints, totalPhases);
+    }
+
+    function renderOutput(totalPoints, totalPhases) {
+      document.getElementById('emptyState').classList.add('hidden');
+      document.getElementById('outputContainer').classList.remove('hidden');
+      document.getElementById('actionBar').classList.remove('hidden');
+      document.getElementById('taskCountBadge').textContent = parsedData.tasks.length;
+      document.getElementById('statsSummaryText').textContent = `Extracted ${parsedData.tasks.length} tasks across ${totalPhases} phases • Story Points: ${totalPoints} pts (~${(totalPoints * 0.5).toFixed(1)} dev days)`;
+      
+      // Populate Task List UI
+      const listContainer = document.getElementById('tasksList');
+      listContainer.innerHTML = '';
+
+      let currentRenderPhase = '';
+      parsedData.tasks.forEach((item, index) => {
+        if (item.phase !== currentRenderPhase) {
+          currentRenderPhase = item.phase;
+          const phaseHeader = document.createElement('div');
+          phaseHeader.className = 'text-xs font-semibold uppercase tracking-wider text-indigo-400 pt-2 pb-1 border-b border-slate-800 flex items-center justify-between';
+          phaseHeader.innerHTML = `<span>${currentRenderPhase}</span>`;
+          listContainer.appendChild(phaseHeader);
+        }
+
+        const row = document.createElement('div');
+        row.className = 'flex items-start space-x-2.5 p-2 rounded bg-slate-950/70 border border-slate-850 hover:border-slate-700 transition group';
+        row.innerHTML = `
+          <input type="checkbox" onchange="toggleTaskDone(${index})" ${item.done ? 'checked' : ''} class="mt-0.5 rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0 cursor-pointer" />
+          <div class="flex-1">
+            <div class="flex items-center space-x-2">
+              <span class="font-mono text-[10px] text-slate-500">${item.id}</span>
+              <span class="px-1.5 py-0.2 rounded text-[10px] font-semibold bg-${item.priorityColor}-500/10 text-${item.priorityColor}-400 border border-${item.priorityColor}-500/20">${item.priority} (${item.points}pt)</span>
+            </div>
+            <p class="mt-0.5 text-slate-200 ${item.done ? 'line-through text-slate-500' : ''}">${escapeHtml(item.description)}</p>
+          </div>
+        `;
+        listContainer.appendChild(row);
+      });
+
+      // Populate Exec Summary Tab
+      document.getElementById('briefSummary').textContent = `Identified a ${totalPhases}-phase implementation track detailing ${parsedData.tasks.length} sequential engineering deliverables. AI conversational noise was stripped, isolating concrete operational items.`;
+      document.getElementById('briefTarget').textContent = parsedData.tasks.length > 0 ? parsedData.tasks[0].description.slice(0, 60) + '...' : 'System refactor';
+      document.getElementById('briefEffort').textContent = `${totalPoints} Story Points (Est. ${(totalPoints * 0.5).toFixed(1)} engineer-days)`;
+      document.getElementById('cleanedMarkdownOutput').textContent = parsedData.cleanedMarkdown;
+
+      // Populate Jargon Tab
+      const buzzCloud = document.getElementById('buzzwordCloud');
+      buzzCloud.innerHTML = '';
+      if (parsedData.jargon.length === 0) {
+        buzzCloud.innerHTML = '<span class="text-xs text-slate-500">Clean text! No excessive fluff detected.</span>';
+      } else {
+        parsedData.jargon.forEach(word => {
+          const badge = document.createElement('span');
+          badge.className = 'text-[11px] px-2 py-0.5 rounded bg-amber-500/10 text-amber-300 border border-amber-500/30';
+          badge.textContent = `"${word}"`;
+          buzzCloud.appendChild(badge);
+        });
+      }
+
+      const risksList = document.getElementById('risksList');
+      risksList.innerHTML = '';
+      if (parsedData.risks.length === 0) {
+        risksList.innerHTML = '<li class="text-xs text-slate-500">No standard high-risk triggers detected.</li>';
+      } else {
+        parsedData.risks.forEach(risk => {
+          const li = document.createElement('li');
+          li.textContent = risk;
+          risksList.appendChild(li);
+        });
+      }
+
+      // Populate CSV Tab
+      document.getElementById('csvOutput').value = parsedData.csvString;
+      document.getElementById('exportStatus').textContent = `Ready: ${parsedData.tasks.length} tasks ready for export.`;
+    }
+
+    function toggleTaskDone(index) {
+      if (parsedData.tasks[index]) {
+        parsedData.tasks[index].done = !parsedData.tasks[index].done;
+        // Refresh CSV output to reflect completion
+        let csvRows = ['Task ID,Phase,Summary,Story Points,Priority,Status'];
+        parsedData.tasks.forEach(t => {
+          const cleanDesc = `"${t.description.replace(/"/g, '""')}"`;
+          const cleanPhase = `"${t.phase.replace(/"/g, '""')}"`;
+          csvRows.push(`${t.id},${cleanPhase},${cleanDesc},${t.points},${t.priority},${t.done ? 'Done' : 'To Do'}`);
+        });
+        parsedData.csvString = csvRows.join('\n');
+        document.getElementById('csvOutput').value = parsedData.csvString;
+      }
+    }
+
+    function copyActiveTabContent() {
+      let textToCopy = '';
+      if (activeTab === 'csv') {
+        textToCopy = parsedData.csvString;
+      } else if (activeTab === 'brief') {
+        textToCopy = parsedData.cleanedMarkdown;
+      } else if (activeTab === 'jargon') {
+        textToCopy = `Jargon words: ${parsedData.jargon.join(', ')}\nRisks:\n${parsedData.risks.join('\n')}`;
+      } else {
+        textToCopy = parsedData.tasks.map(t => `[${t.done ? 'x' : ' '}] (${t.id}) ${t.description} [${t.priority}]`).join('\n');
+      }
+
+      if (!textToCopy) return;
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        const stat = document.getElementById('exportStatus');
+        const original = stat.textContent;
+        stat.textContent = 'Copied to clipboard!';
+        setTimeout(() => stat.textContent = original, 2000);
+      });
+    }
+
+    function downloadCsv() {
+      if (!parsedData.csvString) {
+        alert('Generate tasks first before downloading.');
+        return;
+      }
+      const blob = new Blob([parsedData.csvString], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `specmatrix-export-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function escapeHtml(str) {
+      return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-plan-to-spec-matrix",
+  "title": "LLM Plan-to-Spec & Execution Matrix Transformer",
+  "target_pain": "LLMs generate unreadable walls of text, repetitive instructional lists, and jargon-heavy plans that are exhausting to review, prioritize, and translate into actual project tasks.",
+  "key_features": [
+    "Deterministic LLM Output Parser: extracts phases, tasks, architectural decisions, and risks",
+    "AI Fluff & Jargon Filter: removes conversational filler and highlights dense corporate/AI buzzwords",
+    "Actionable Phase Matrix: transforms multi-page text walls into structured, interactive task checklists",
+    "Instant Jira / Linear CSV Export: one-click task export with auto-calculated priorities and story points",
+    "Executive Brief Generator: compresses verbose multi-page plans into a crisp 1-minute read"
+  ],
+  "category": "Developer Tools & Productivity",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
