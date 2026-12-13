@@ -1,0 +1,17 @@
+{
+  "app_slug": "ai-code-diff-validator",
+  "title": "LLM Code & Diff Verifier - Real AST Token & Syntax Validator",
+  "target_pain": "Software engineers generating complex systems or code chunks with Claude/LLMs face hallucinated syntax errors, missing bracket closures, unclosed literals, and malformed unified diffs. They need an instant, client-side syntax integrity checker, patch validator, and patch applier to know if LLM output is structurally sound before merging.",
+  "key_features": [
+    "100% Client-side Syntax & Balanced Enclosure Linter (Brackets, Quotes, Template literals, Indentation)",
+    "Unified Diff Parser & Target Code Patch Applier with conflict diagnostics",
+    "LLM Output Sanity Checker (Detects truncated responses, stray markdown backticks, broken regex literals)",
+    "Real-time Syntax Tree / Token Counter and Exportable Fixed Code / Clean Patch",
+    "Conversion paywall with 1 free credit, Pro promo bypass ('PRO5', 'PRO20'), and localStorage persistence"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
