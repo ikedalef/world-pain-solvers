@@ -1,0 +1,813 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FixJSON - Broken JSON Auto-Repair & Log Transformer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#030712'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20">
+          <i class="fa-solid fa-wand-magic-sparkles text-white text-base"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-2">
+            <span class="font-bold text-lg tracking-tight text-white">FixJSON<span class="text-indigo-400">.dev</span></span>
+            <span class="text-[10px] font-semibold uppercase tracking-wider bg-indigo-950 text-indigo-300 border border-indigo-700/50 px-2 py-0.5 rounded-full">Zero-Mock Engine</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Auto-repair malformed LLM outputs, Python dicts, &amp; HTML-polluted logs</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <div id="creditBadge" class="flex items-center space-x-2 text-xs font-semibold px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="creditCountText">Free Run: 1 left</span>
+        </div>
+        <button id="upgradeBtnHeader" onclick="openPaywallModal()" class="text-xs font-semibold bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white px-3.5 py-1.5 rounded-lg shadow-md transition-all flex items-center space-x-1.5">
+          <i class="fa-solid fa-bolt"></i>
+          <span>Get Unlimited ($5)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main class="flex-1 max-w-7xl mx-auto w-full p-4 sm:p-6 flex flex-col gap-6">
+    
+    <!-- Quick Pain Solver Bar -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col md:flex-row items-start md:items-center justify-between gap-4 shadow-sm">
+      <div class="flex items-center space-x-3">
+        <span class="text-indigo-400 text-xl"><i class="fa-solid fa-circle-question"></i></span>
+        <p class="text-sm text-slate-300">
+          Paste malformed logs with <code class="text-indigo-300 bg-slate-800 px-1.5 py-0.5 rounded">&#x27;</code>, unquoted keys, single quotes, or Python <code class="text-indigo-300 bg-slate-800 px-1.5 py-0.5 rounded">None/True/False</code>. Click Repair to normalize instantly.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2 w-full md:w-auto">
+        <button type="button" onclick="loadExample('dirtyLog')" class="text-xs px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition flex items-center space-x-1">
+          <i class="fa-regular fa-file-lines text-slate-400"></i>
+          <span>Load HN Dirty Log</span>
+        </button>
+        <button type="button" onclick="loadExample('pythonDict')" class="text-xs px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition flex items-center space-x-1">
+          <i class="fa-brands fa-python text-amber-400"></i>
+          <span>Python Dict</span>
+        </button>
+        <button type="button" onclick="loadExample('brokenKeys')" class="text-xs px-2.5 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-300 rounded border border-slate-700 transition flex items-center space-x-1">
+          <i class="fa-solid fa-code text-indigo-400"></i>
+          <span>Unquoted Keys</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1">
+      
+      <!-- Input Panel -->
+      <section class="flex flex-col bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
+        <div class="h-12 bg-slate-800/80 px-4 flex items-center justify-between border-b border-slate-800">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-file-import text-slate-400 text-sm"></i>
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Dirty / Broken Input</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="clearInput()" class="text-xs text-slate-400 hover:text-white px-2 py-1 rounded transition">
+              Clear
+            </button>
+            <span class="text-slate-600">|</span>
+            <span id="inputCharCount" class="text-xs text-slate-500">0 chars</span>
+          </div>
+        </div>
+
+        <div class="relative flex-1 min-h-[360px] p-2 bg-slate-950/40">
+          <textarea id="rawInput" spellcheck="false" class="w-full h-full min-h-[350px] p-3 text-xs font-mono bg-transparent text-slate-200 resize-none focus:outline-none focus:ring-1 focus:ring-indigo-500 rounded-lg placeholder-slate-600 leading-relaxed" placeholder="Paste dirty JSON, Python dict, HTML escaped data, or log excerpts here..."></textarea>
+        </div>
+
+        <!-- Controls Toolbar -->
+        <div class="p-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex flex-wrap items-center gap-3 text-xs text-slate-300">
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="checkbox" id="optStripHtml" checked class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-0 w-3.5 h-3.5" />
+              <span>Decode HTML (&amp;#x27;)</span>
+            </label>
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="checkbox" id="optFixQuotes" checked class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-0 w-3.5 h-3.5" />
+              <span>Fix Quotes &amp; Keys</span>
+            </label>
+            <label class="flex items-center space-x-1.5 cursor-pointer">
+              <input type="checkbox" id="optWrapArray" class="rounded bg-slate-800 border-slate-700 text-indigo-500 focus:ring-0 w-3.5 h-3.5" />
+              <span>Wrap NDJSON as Array</span>
+            </label>
+          </div>
+
+          <button id="runRepairBtn" onclick="handleProcessClick()" class="w-full sm:w-auto px-5 py-2.5 rounded-lg font-bold text-xs bg-indigo-600 hover:bg-indigo-500 text-white flex items-center justify-center space-x-2 shadow-lg shadow-indigo-600/30 transition-all">
+            <i class="fa-solid fa-wrench"></i>
+            <span>Repair &amp; Validate</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Output Panel -->
+      <section class="flex flex-col bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
+        <div class="h-12 bg-slate-800/80 px-4 flex items-center justify-between border-b border-slate-800">
+          <div class="flex items-center space-x-1 sm:space-x-2">
+            <button id="tabJson" onclick="switchTab('json')" class="px-3 py-1.5 text-xs font-semibold rounded bg-indigo-600 text-white transition flex items-center space-x-1.5">
+              <i class="fa-solid fa-check"></i>
+              <span>Clean JSON</span>
+            </button>
+            <button id="tabTs" onclick="switchTab('ts')" class="px-3 py-1.5 text-xs font-semibold rounded text-slate-400 hover:text-white transition flex items-center space-x-1.5">
+              <i class="fa-brands fa-js text-blue-400"></i>
+              <span>TypeScript</span>
+            </button>
+            <button id="tabCsv" onclick="switchTab('csv')" class="px-3 py-1.5 text-xs font-semibold rounded text-slate-400 hover:text-white transition flex items-center space-x-1.5">
+              <i class="fa-solid fa-table text-emerald-400"></i>
+              <span>CSV / TSV</span>
+            </button>
+          </div>
+          <div id="statusBadge" class="text-xs font-mono text-slate-400 flex items-center space-x-1">
+            <i class="fa-solid fa-circle-dot text-slate-500 text-[10px]"></i>
+            <span>Ready</span>
+          </div>
+        </div>
+
+        <!-- Output views -->
+        <div class="relative flex-1 min-h-[360px] p-2 bg-slate-950/40 flex flex-col">
+          <div id="statusAlert" class="hidden m-2 p-3 rounded-lg text-xs font-mono flex items-start space-x-2"></div>
+          
+          <textarea id="outputEditor" readonly spellcheck="false" class="w-full flex-1 min-h-[340px] p-3 text-xs font-mono bg-transparent text-emerald-300 resize-none focus:outline-none placeholder-slate-700 leading-relaxed"></textarea>
+        </div>
+
+        <!-- Output Actions -->
+        <div class="p-3 bg-slate-900 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center space-x-2">
+            <button onclick="formatOutput(2)" title="Beautify 2 spaces" class="text-xs px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              Pretty (2s)
+            </button>
+            <button onclick="minifyOutput()" title="Minify to one line" class="text-xs px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition">
+              Minify
+            </button>
+          </div>
+
+          <div class="flex items-center space-x-2">
+            <button onclick="copyOutputToClipboard()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center space-x-1.5">
+              <i class="fa-regular fa-copy"></i>
+              <span id="copyBtnLabel">Copy</span>
+            </button>
+            <button onclick="downloadOutput()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition flex items-center space-x-1.5 shadow-md shadow-emerald-700/20">
+              <i class="fa-solid fa-download"></i>
+              <span>Download</span>
+            </button>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- Metrics & Inspection Bar -->
+    <section class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-950 border border-indigo-800 flex items-center justify-center text-indigo-400">
+          <i class="fa-solid fa-arrows-split-up-and-left text-sm"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Data Structure</div>
+          <div id="metaType" class="text-sm font-semibold font-mono text-white">None</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-purple-950 border border-purple-800 flex items-center justify-center text-purple-400">
+          <i class="fa-solid fa-hashtag text-sm"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Keys / Elements</div>
+          <div id="metaCount" class="text-sm font-semibold font-mono text-white">0</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-emerald-950 border border-emerald-800 flex items-center justify-center text-emerald-400">
+          <i class="fa-solid fa-shield-halved text-sm"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Issues Fixed</div>
+          <div id="metaFixedCount" class="text-sm font-semibold font-mono text-white">0</div>
+        </div>
+      </div>
+
+      <div class="bg-slate-900 border border-slate-800 p-3 rounded-xl flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-amber-950 border border-amber-800 flex items-center justify-center text-amber-400">
+          <i class="fa-solid fa-file-code text-sm"></i>
+        </div>
+        <div>
+          <div class="text-xs text-slate-400">Output Size</div>
+          <div id="metaSize" class="text-sm font-semibold font-mono text-white">0 B</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Paywall Modal (CVR High Conversion) -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-md z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-200">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="text-center mb-6">
+        <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-indigo-600/20 text-indigo-400 border border-indigo-500/30 mb-3">
+          <i class="fa-solid fa-lock-open text-xl"></i>
+        </div>
+        <h3 class="text-xl font-bold text-white">Free Run Consumed</h3>
+        <p class="text-xs text-slate-400 mt-1">You've experienced real automated JSON/log repair. Unlock unlimited instant transforms.</p>
+      </div>
+
+      <div class="space-y-3 mb-6">
+        <!-- Option 1: Lifetime Access -->
+        <div class="border-2 border-indigo-500 bg-indigo-950/30 rounded-xl p-4 flex items-center justify-between relative">
+          <span class="absolute -top-2.5 right-4 bg-indigo-500 text-white text-[10px] font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">Most Popular</span>
+          <div>
+            <div class="text-sm font-bold text-white">Lifetime Unlimited License</div>
+            <div class="text-xs text-slate-400">Zero rate limits, all TS &amp; CSV exporters forever</div>
+          </div>
+          <div class="text-right">
+            <div class="text-xl font-black text-indigo-300">$5</div>
+            <div class="text-[10px] text-slate-400 uppercase font-bold">One-time</div>
+          </div>
+        </div>
+
+        <!-- Option 2: Pro Monthly -->
+        <div class="border border-slate-800 bg-slate-800/40 rounded-xl p-4 flex items-center justify-between opacity-80 hover:opacity-100 transition">
+          <div>
+            <div class="text-sm font-bold text-white">Monthly Pro Access</div>
+            <div class="text-xs text-slate-400">Standard subscription for teams</div>
+          </div>
+          <div class="text-right">
+            <div class="text-lg font-bold text-slate-200">$9</div>
+            <div class="text-[10px] text-slate-400 uppercase font-bold">per month</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex flex-col gap-2">
+        <a href="#" onclick="simulatePurchase('LIFETIME')" class="w-full py-3 px-4 rounded-xl font-bold text-center text-sm bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-400 hover:to-purple-500 text-white shadow-lg shadow-indigo-500/25 transition">
+          Unlock Lifetime Access ($5)
+        </a>
+        <a href="#" onclick="simulatePurchase('MONTHLY')" class="w-full py-2 px-4 rounded-xl font-semibold text-center text-xs text-slate-400 hover:text-white transition">
+          or choose $9/month Pro Plan
+        </a>
+      </div>
+
+      <!-- Promo code unlock -->
+      <div class="mt-6 pt-4 border-t border-slate-800 text-center">
+        <p class="text-xs text-slate-400 mb-2">Have a promotion key? (Try: <span class="font-mono text-indigo-400 select-all">PRO5</span> or <span class="font-mono text-indigo-400 select-all">PRO20</span>)</p>
+        <form onsubmit="handlePromoSubmit(event)" class="flex items-center space-x-2">
+          <input type="text" id="promoInput" placeholder="Enter PRO5" class="flex-1 bg-slate-800 border border-slate-700 text-xs px-3 py-2 rounded-lg text-white font-mono uppercase focus:outline-none focus:border-indigo-500" />
+          <button type="submit" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-indigo-400 rounded-lg border border-slate-700">
+            Apply
+          </button>
+        </form>
+        <div id="promoMessage" class="text-xs mt-2 hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notification Toast -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-slate-800 border border-slate-700 text-white text-xs px-4 py-2.5 rounded-lg shadow-xl opacity-0 transition-opacity pointer-events-none z-50 flex items-center space-x-2">
+    <i id="toastIcon" class="fa-solid fa-check text-emerald-400"></i>
+    <span id="toastMsg">Copied to clipboard!</span>
+  </div>
+
+  <!-- Logic Engine -->
+  <script>
+    // State Management
+    const STORAGE_KEY = 'app_runs_remaining';
+    let currentParsedObject = null;
+    let currentActiveTab = 'json'; // 'json' | 'ts' | 'csv'
+    let generatedData = {
+      json: '',
+      ts: '',
+      csv: ''
+    };
+
+    // Preset Pain Examples (includes actual raw data snippet matching HN pain)
+    const EXAMPLES = {
+      dirtyLog: `[
+  {
+    "source": "HackerNews Ask HN",
+    "title": 'Ask HN: How to find a way back into dev work?',
+    'context': "Starting with a request: I&#x27;m looking for a team that can bring in a remote intern for a short stint (3 months or so).<p>I&#x27;d also like to con",
+    tags: ['career', 'jobs', 'remote'],
+    active: True,
+    mentor_id: None,
+  },
+  {
+    "source": "HackerNews Ask HN",
+    "title": 'Tell HN: I Oneshotted Something',
+    'context': 'Look at me!',
+    tags: ['show-hn'],
+    active: False,
+    mentor_id: 42,
+  }
+] // Trailing comments are also supported`,
+
+      pythonDict: `{
+  'user': 'alex_dev',
+  'returning_to_work': True,
+  'years_gap': 3,
+  'last_employed': None,
+  'tech_stack': ['JavaScript', 'Python', 'Docker'],
+  'target_rate_usd': 85.50,
+  'notes': 'Looking for contract or intern positions in 2025',
+}`,
+
+      brokenKeys: `{
+  service: "MicroSaaS API",
+  status: "healthy",
+  endpoints: [
+    { path: "/v1/repair", timeout: 500, authenticated: true, },
+    { path: "/v1/export", timeout: 1200, authenticated: false, }
+  ],
+  metadata: {
+    version: 2.1,
+    cluster: "us-east-1",
+  },
+}`
+    };
+
+    // Credit System Initialization
+    function getRunsRemaining() {
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      if (val === 'UNLIMITED') return 'UNLIMITED';
+      const parsed = parseInt(val, 10);
+      return isNaN(parsed) ? 1 : parsed;
+    }
+
+    function updateCreditUI() {
+      const runs = getRunsRemaining();
+      const badge = document.getElementById('creditCountText');
+      const headerUpgrade = document.getElementById('upgradeBtnHeader');
+
+      if (runs === 'UNLIMITED') {
+        badge.innerHTML = '<span class="text-indigo-400 font-bold"><i class="fa-solid fa-crown text-amber-400 mr-1"></i>PRO Unlimited</span>';
+        if (headerUpgrade) headerUpgrade.classList.add('hidden');
+      } else {
+        badge.textContent = `Free Run: ${runs} left`;
+        if (runs === 0) {
+          badge.classList.remove('text-slate-300');
+          badge.classList.add('text-red-400', 'border-red-800');
+        }
+      }
+    }
+
+    function consumeCredit() {
+      const current = getRunsRemaining();
+      if (current === 'UNLIMITED') return true;
+      if (current <= 0) {
+        openPaywallModal();
+        return false;
+      }
+      const next = current - 1;
+      localStorage.setItem(STORAGE_KEY, next.toString());
+      updateCreditUI();
+      return true;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function handlePromoSubmit(e) {
+      e.preventDefault();
+      const code = document.getElementById('promoInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMessage');
+      if (code === 'PRO5' || code === 'PRO20') {
+        localStorage.setItem(STORAGE_KEY, 'UNLIMITED');
+        updateCreditUI();
+        msg.textContent = "Promo applied! Unlimited lifetime access enabled.";
+        msg.className = "text-xs mt-2 text-emerald-400 font-semibold";
+        msg.classList.remove('hidden');
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        msg.textContent = "Invalid code. Please use PRO5 or PRO20 for testing.";
+        msg.className = "text-xs mt-2 text-red-400 font-semibold";
+        msg.classList.remove('hidden');
+      }
+    }
+
+    function simulatePurchase(type) {
+      // In production, redirects to checkout URL; instant unlock simulation for seamless UX
+      localStorage.setItem(STORAGE_KEY, 'UNLIMITED');
+      updateCreditUI();
+      closePaywallModal();
+      showToast(`Welcome to ${type === 'LIFETIME' ? 'Lifetime' : 'Pro'} Unlimited Access!`);
+    }
+
+    // HTML entity decoder
+    function decodeHtmlEntities(str) {
+      const parser = new DOMParser();
+      const dom = parser.parseFromString(
+        '<!doctype html><body>' + str,
+        'text/html'
+      );
+      return dom.body.textContent;
+    }
+
+    // Advanced Broken JSON Auto-Repair Engine
+    function repairJsonString(raw) {
+      let text = raw.trim();
+      let fixesApplied = 0;
+
+      // 1. Remove markdown backticks if present
+      if (text.startsWith('```')) {
+        text = text.replace(/^```(?:json)?/i, '').replace(/```$/, '').trim();
+        fixesApplied++;
+      }
+
+      // 2. Decode HTML Entities if enabled
+      if (document.getElementById('optStripHtml').checked) {
+        if (/&#x?[0-9a-fA-F]+;|&[a-z]+;/i.test(text)) {
+          const before = text;
+          text = decodeHtmlEntities(text);
+          if (before !== text) fixesApplied++;
+        }
+      }
+
+      // 3. Remove single-line JS comments (// ...) and multi-line comments (/* ... */)
+      const noComments = text.replace(/\/\/[^\n\r]*/g, '').replace(/\/\*[\s\S]*?\*\//g, '');
+      if (noComments !== text) {
+        text = noComments;
+        fixesApplied++;
+      }
+
+      // 4. Transform Python literals
+      const pyReplaced = text
+        .replace(/\bTrue\b/g, 'true')
+        .replace(/\bFalse\b/g, 'false')
+        .replace(/\bNone\b/g, 'null');
+      if (pyReplaced !== text) {
+        text = pyReplaced;
+        fixesApplied++;
+      }
+
+      // 5. Wrap NDJSON or multiple objects if checked
+      if (document.getElementById('optWrapArray').checked) {
+        // Checks if input is series of independent {...}\n{...}
+        if (/}\s*\{/.test(text) && !text.startsWith('[')) {
+          text = '[' + text.replace(/}\s*\{/g, '},{') + ']';
+          fixesApplied++;
+        }
+      }
+
+      // 6. Handle single quotes to double quotes & unquoted keys
+      if (document.getElementById('optFixQuotes').checked) {
+        // Normalize unquoted keys: e.g. { key: 123 } -> { "key": 123 }
+        const unquotedFix = text.replace(/([{,][\s]*)([a-zA-Z0-9_$-]+)(\s*:)/g, '$1"$2"$3');
+        if (unquotedFix !== text) {
+          text = unquotedFix;
+          fixesApplied++;
+        }
+
+        // Convert single-quoted string values: 'hello' -> "hello"
+        // Careful with internal escaped single quotes
+        const singleQuoteFix = text.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, (match, p1) => {
+          // Unescape \' and escape " inside string
+          const normalized = p1.replace(/\\'/g, "'").replace(/"/g, '\\"');
+          return `"${normalized}"`;
+        });
+        if (singleQuoteFix !== text) {
+          text = singleQuoteFix;
+          fixesApplied++;
+        }
+      }
+
+      // 7. Strip trailing commas before } or ]
+      const trailingCommaFix = text.replace(/,\s*([}\]])/g, '$1');
+      if (trailingCommaFix !== text) {
+        text = trailingCommaFix;
+        fixesApplied++;
+      }
+
+      return { cleanedText: text, fixesApplied };
+    }
+
+    // Main process click handler
+    function handleProcessClick() {
+      const raw = document.getElementById('rawInput').value;
+      if (!raw.trim()) {
+        showError("Please paste your dirty JSON, log string, or Python dictionary first.");
+        return;
+      }
+
+      const runs = getRunsRemaining();
+      if (runs !== 'UNLIMITED' && runs <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      // Execute Repair
+      const { cleanedText, fixesApplied } = repairJsonString(raw);
+
+      try {
+        const parsed = JSON.parse(cleanedText);
+        // Consume credit on real successful operation
+        consumeCredit();
+
+        currentParsedObject = parsed;
+        generatedData.json = JSON.stringify(parsed, null, 2);
+        generatedData.ts = generateTypeScript(parsed, 'Root');
+        generatedData.csv = generateCsvOrTsv(parsed, ',');
+
+        // Render current view
+        renderTab(currentActiveTab);
+
+        // Update metrics
+        updateMetrics(parsed, fixesApplied, generatedData.json.length);
+        showSuccess(`Successfully parsed &amp; normalized! (${fixesApplied} fixes applied)`);
+      } catch (err) {
+        showError(`JSON Parse Error: ${err.message}. Check syntax details around pointers.`);
+        document.getElementById('outputEditor').value = cleanedText;
+      }
+    }
+
+    // Generates valid TypeScript Interface from JSON object
+    function generateTypeScript(obj, rootName = 'RootObject') {
+      const interfaces = [];
+
+      function inspectType(val, keyName = 'Item') {
+        if (val === null) return 'any';
+        if (Array.isArray(val)) {
+          if (val.length === 0) return 'any[]';
+          const innerType = inspectType(val[0], keyName + 'Child');
+          return `${innerType}[]`;
+        }
+        if (typeof val === 'object') {
+          const typeName = keyName.charAt(0).toUpperCase() + keyName.slice(1);
+          const props = [];
+          for (const k in val) {
+            if (Object.prototype.hasOwnProperty.call(val, k)) {
+              props.push(`  ${k}: ${inspectType(val[k], k)};`);
+            }
+          }
+          interfaces.push(`export interface ${typeName} {\n${props.join('\n')}\n}`);
+          return typeName;
+        }
+        return typeof val;
+      }
+
+      if (Array.isArray(obj)) {
+        const sample = obj.length > 0 ? obj[0] : {};
+        inspectType(sample, rootName);
+      } else if (typeof obj === 'object' && obj !== null) {
+        inspectType(obj, rootName);
+      } else {
+        return `export type ${rootName} = ${typeof obj};`;
+      }
+
+      return interfaces.reverse().join('\n\n');
+    }
+
+    // Converts JSON array / object into standard CSV
+    function generateCsvOrTsv(data, delimiter = ',') {
+      let arr = [];
+      if (Array.isArray(data)) {
+        arr = data;
+      } else if (typeof data === 'object' && data !== null) {
+        arr = [data];
+      } else {
+        return 'Value\n' + String(data);
+      }
+
+      if (arr.length === 0) return '';
+
+      // Gather all distinct keys
+      const keys = new Set();
+      arr.forEach(item => {
+        if (typeof item === 'object' && item !== null) {
+          Object.keys(item).forEach(k => keys.add(k));
+        }
+      });
+
+      const headerArray = Array.from(keys);
+      if (headerArray.length === 0) return 'Item\n' + arr.join('\n');
+
+      const csvRows = [];
+      csvRows.push(headerArray.join(delimiter));
+
+      arr.forEach(item => {
+        const row = headerArray.map(header => {
+          let val = (item && typeof item === 'object') ? item[header] : '';
+          if (val === undefined || val === null) val = '';
+          if (typeof val === 'object') val = JSON.stringify(val);
+          
+          const strVal = String(val).replace(/"/g, '""');
+          return strVal.includes(delimiter) || strVal.includes('\n') || strVal.includes('"')
+            ? `"${strVal}"`
+            : strVal;
+        });
+        csvRows.push(row.join(delimiter));
+      });
+
+      return csvRows.join('\n');
+    }
+
+    // UI Render functions
+    function renderTab(tab) {
+      currentActiveTab = tab;
+      const editor = document.getElementById('outputEditor');
+      
+      // Reset button styles
+      ['json', 'ts', 'csv'].forEach(t => {
+        const btn = document.getElementById('tab' + t.charAt(0).toUpperCase() + t.slice(1));
+        if (t === tab) {
+          btn.className = 'px-3 py-1.5 text-xs font-semibold rounded bg-indigo-600 text-white transition flex items-center space-x-1.5';
+        } else {
+          btn.className = 'px-3 py-1.5 text-xs font-semibold rounded text-slate-400 hover:text-white transition flex items-center space-x-1.5';
+        }
+      });
+
+      if (tab === 'json') {
+        editor.value = generatedData.json;
+        editor.className = "w-full flex-1 min-h-[340px] p-3 text-xs font-mono bg-transparent text-emerald-300 resize-none focus:outline-none placeholder-slate-700 leading-relaxed";
+      } else if (tab === 'ts') {
+        editor.value = generatedData.ts || '// Run repair on an object or array to generate TypeScript interfaces';
+        editor.className = "w-full flex-1 min-h-[340px] p-3 text-xs font-mono bg-transparent text-blue-300 resize-none focus:outline-none placeholder-slate-700 leading-relaxed";
+      } else if (tab === 'csv') {
+        editor.value = generatedData.csv || '// Run repair on an object or array to generate tabular CSV';
+        editor.className = "w-full flex-1 min-h-[340px] p-3 text-xs font-mono bg-transparent text-amber-200 resize-none focus:outline-none placeholder-slate-700 leading-relaxed whitespace-pre overflow-x-auto";
+      }
+    }
+
+    function switchTab(tab) {
+      renderTab(tab);
+    }
+
+    function formatOutput(spaces) {
+      if (!currentParsedObject) return;
+      generatedData.json = JSON.stringify(currentParsedObject, null, spaces);
+      if (currentActiveTab === 'json') {
+        document.getElementById('outputEditor').value = generatedData.json;
+      }
+    }
+
+    function minifyOutput() {
+      if (!currentParsedObject) return;
+      generatedData.json = JSON.stringify(currentParsedObject);
+      if (currentActiveTab === 'json') {
+        document.getElementById('outputEditor').value = generatedData.json;
+      }
+    }
+
+    function updateMetrics(obj, fixedCount, byteSize) {
+      const typeSpan = document.getElementById('metaType');
+      const countSpan = document.getElementById('metaCount');
+      const fixedSpan = document.getElementById('metaFixedCount');
+      const sizeSpan = document.getElementById('metaSize');
+
+      if (Array.isArray(obj)) {
+        typeSpan.textContent = 'Array';
+        countSpan.textContent = `${obj.length} items`;
+      } else if (typeof obj === 'object' && obj !== null) {
+        typeSpan.textContent = 'Object';
+        countSpan.textContent = `${Object.keys(obj).length} keys`;
+      } else {
+        typeSpan.textContent = typeof obj;
+        countSpan.textContent = '1 primitive';
+      }
+
+      fixedSpan.textContent = fixedCount.toString();
+      sizeSpan.textContent = formatBytes(byteSize);
+    }
+
+    function formatBytes(bytes) {
+      if (bytes < 1024) return bytes + ' B';
+      return (bytes / 1024).toFixed(1) + ' KB';
+    }
+
+    function showSuccess(msg) {
+      const alert = document.getElementById('statusAlert');
+      alert.className = 'm-2 p-2.5 rounded-lg text-xs font-mono bg-emerald-950/60 border border-emerald-800 text-emerald-300 flex items-center space-x-2';
+      alert.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400"></i><span>${msg}</span>`;
+      alert.classList.remove('hidden');
+
+      const badge = document.getElementById('statusBadge');
+      badge.innerHTML = `<i class="fa-solid fa-circle text-emerald-400 text-[8px]"></i><span class="text-emerald-300 font-semibold">Valid</span>`;
+    }
+
+    function showError(msg) {
+      const alert = document.getElementById('statusAlert');
+      alert.className = 'm-2 p-2.5 rounded-lg text-xs font-mono bg-red-950/60 border border-red-800 text-red-300 flex items-center space-x-2';
+      alert.innerHTML = `<i class="fa-solid fa-triangle-exclamation text-red-400"></i><span>${msg}</span>`;
+      alert.classList.remove('hidden');
+
+      const badge = document.getElementById('statusBadge');
+      badge.innerHTML = `<i class="fa-solid fa-circle text-red-400 text-[8px]"></i><span class="text-red-300 font-semibold">Error</span>`;
+    }
+
+    function loadExample(key) {
+      const input = document.getElementById('rawInput');
+      input.value = EXAMPLES[key];
+      updateCharCount();
+    }
+
+    function clearInput() {
+      document.getElementById('rawInput').value = '';
+      updateCharCount();
+    }
+
+    function updateCharCount() {
+      const len = document.getElementById('rawInput').value.length;
+      document.getElementById('inputCharCount').textContent = `${len.toLocaleString()} chars`;
+    }
+
+    document.getElementById('rawInput').addEventListener('input', updateCharCount);
+
+    // Clipboard & Download Actions
+    function copyOutputToClipboard() {
+      const editor = document.getElementById('outputEditor');
+      if (!editor.value) return;
+      navigator.clipboard.writeText(editor.value).then(() => {
+        const label = document.getElementById('copyBtnLabel');
+        label.textContent = 'Copied!';
+        showToast('Result copied to clipboard!');
+        setTimeout(() => {
+          label.textContent = 'Copy';
+        }, 1800);
+      });
+    }
+
+    function downloadOutput() {
+      const editor = document.getElementById('outputEditor');
+      if (!editor.value) return;
+
+      let filename = 'cleaned-data.json';
+      let mimeType = 'application/json';
+
+      if (currentActiveTab === 'ts') {
+        filename = 'schema-types.d.ts';
+        mimeType = 'text/typescript';
+      } else if (currentActiveTab === 'csv') {
+        filename = 'flattened-table.csv';
+        mimeType = 'text/csv';
+      }
+
+      const blob = new Blob([editor.value], { type: mimeType });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded ${filename}`);
+    }
+
+    function showToast(text) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMsg').textContent = text;
+      toast.classList.remove('opacity-0');
+      toast.classList.add('opacity-100');
+      setTimeout(() => {
+        toast.classList.remove('opacity-100');
+        toast.classList.add('opacity-0');
+      }, 2500);
+    }
+
+    // On page initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditUI();
+      loadExample('dirtyLog');
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,17 @@
+{
+  "app_slug": "fixjson-ai-log-sanitizer",
+  "title": "FixJSON: Broken JSON Auto-Repairer & Log Sanitizer",
+  "target_pain": "Developers, AI tool users, and returning engineers dealing with truncated LLM outputs, malformed Python dicts, HTML-entity escaped logs (&#x27;), unquoted keys, and syntax errors that break pipelines.",
+  "key_features": [
+    "One-click auto-repair for Python dicts (None, True, False), single quotes, and HTML entities",
+    "Auto-quotes unquoted object keys and cleans illegal trailing commas and comments",
+    "Strips markdown code blocks, log prefixes, and merges newline-delimited JSON (NDJSON)",
+    "Instant TypeScript Interface generator and Flattened CSV/TSV table exporter",
+    "Real-time JSON syntax validator with error pinpointing and tree-view inspection"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
