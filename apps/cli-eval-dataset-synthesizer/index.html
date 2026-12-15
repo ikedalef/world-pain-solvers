@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EvalCraft - Terminal & CLI Log to LLM Eval Synthesizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-brand-500 selection:text-white">
+  <!-- Header Navigation -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center font-black text-xl shadow-lg shadow-indigo-500/20 text-white">
+          &gt;_
+        </div>
+        <div>
+          <div class="font-bold text-slate-100 text-base leading-tight flex items-center gap-2">
+            EvalCraft <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-brand-500/10 border border-brand-500/30 text-brand-400">Eval-Driven Dev</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Raw Terminal Logs &amp; Prompts &rarr; Benchmark-Ready Eval Test Suites</p>
+        </div>
+      </div>
+      <div class="flex items-center gap-3">
+        <div id="creditBadge" class="px-3 py-1 text-xs rounded-full border border-amber-500/30 bg-amber-500/10 text-amber-400 font-semibold flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          Free Run: <span id="runsLeftCount">1</span> left
+        </div>
+        <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 text-white shadow-sm transition">
+          Upgrade Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 flex-1 w-full flex flex-col gap-6">
+    <!-- Intro Hero Banner -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+      <h1 class="text-xl sm:text-2xl font-extrabold text-slate-100 tracking-tight">
+        Transform Messy Terminal &amp; CLI Traces into LLM Evaluation Benchmarks
+      </h1>
+      <p class="text-sm text-slate-400 mt-1 max-w-3xl leading-relaxed">
+        Building with Terminal-Bench, Promptfoo, or eval-driven development? Paste raw shell logs, command outputs, or multi-step agent traces. EvalCraft cleans ANSI escape codes, segments user prompts &amp; executions, and synthesizes assertions with strict validation checks.
+      </p>
+    </div>
+
+    <!-- Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6 flex-1 items-start">
+      <!-- Input Column -->
+      <div class="flex flex-col gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm">
+        <div class="flex items-center justify-between">
+          <label for="rawInput" class="font-bold text-sm text-slate-200 flex items-center gap-2">
+            <span>1. Raw Terminal Output / Multi-Turn Trace</span>
+          </label>
+          <div class="flex items-center gap-2">
+            <button onclick="loadSample()" class="text-xs text-brand-400 hover:text-brand-300 underline font-medium">
+              Load Sample Terminal Log
+            </button>
+            <button onclick="clearInput()" class="text-xs text-slate-400 hover:text-slate-200 font-medium ml-2">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <textarea id="rawInput" rows="14" class="w-full bg-slate-950 font-mono text-xs text-slate-300 border border-slate-800 rounded-lg p-3 focus:outline-none focus:border-brand-500 resize-y" placeholder="Paste your terminal command history or agent session here...
+e.g.
+user@dev-box:~$ curl -I https://api.github.com
+HTTP/2 200
+server: GitHub.com
+user@dev-box:~$ python3 -m pytest tests/
+===== 12 passed in 0.42s ====="></textarea>
+
+        <!-- Configuration Controls -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800 text-xs">
+          <div>
+            <label class="block text-slate-400 font-medium mb-1">Shell Prompt Pattern</label>
+            <select id="promptStyle" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-300 focus:outline-none focus:border-brand-500">
+              <option value="auto">Auto-Detect ($ or &gt; or #)</option>
+              <option value="dollar">Standard Unix ($)</option>
+              <option value="gt">Arrow / REPL (&gt;)</option>
+              <option value="custom">Prefix Pattern: [user@host ...]</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-slate-400 font-medium mb-1">Target Eval Framework</label>
+            <select id="targetFormat" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-2 text-slate-300 focus:outline-none focus:border-brand-500">
+              <option value="promptfoo">Promptfoo (YAML Testsuite)</option>
+              <option value="jsonl">OpenAI Evals / Dataset (JSONL)</option>
+              <option value="bench">Terminal-Bench Spec (JSON)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Assertion Config -->
+        <div class="flex flex-wrap items-center gap-4 text-xs text-slate-300 pt-1">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="optStripAnsi" checked class="rounded bg-slate-950 border-slate-700 text-brand-600 focus:ring-0">
+            <span>Strip ANSI color codes</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="optAutoNegative" checked class="rounded bg-slate-950 border-slate-700 text-brand-600 focus:ring-0">
+            <span>Add Guardrails (Not Contain 'Fatal/Error')</span>
+          </label>
+        </div>
+
+        <button id="btnConvert" onclick="handleExecuteConversion()" class="w-full py-2.5 px-4 rounded-lg bg-brand-600 hover:bg-brand-500 active:scale-[0.99] transition font-bold text-white text-sm shadow-md flex items-center justify-center gap-2">
+          <span>⚡ Synthesize LLM Eval Dataset</span>
+        </button>
+      </div>
+
+      <!-- Output Column -->
+      <div class="flex flex-col gap-4 bg-slate-900 border border-slate-800 rounded-xl p-5 shadow-sm min-h-[500px]">
+        <div class="flex items-center justify-between">
+          <label class="font-bold text-sm text-slate-200 flex items-center gap-2">
+            <span>2. Benchmark Evaluation Test Suite</span>
+          </label>
+          <span id="statsBadge" class="text-xs text-slate-400">Awaiting input</span>
+        </div>
+
+        <div class="relative flex-1 flex flex-col min-h-[360px]">
+          <textarea id="outputResult" readonly rows="15" class="w-full h-full flex-1 bg-slate-950 font-mono text-xs text-emerald-400 border border-slate-800 rounded-lg p-3 focus:outline-none resize-y selection:bg-slate-800 selection:text-white" placeholder="Synthesized evaluation cases will appear here with strict input/output assertions..."></textarea>
+        </div>
+
+        <!-- Action Bar -->
+        <div class="grid grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+          <button id="btnCopy" onclick="copyToClipboard()" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 flex items-center justify-center gap-2 transition">
+            📋 Copy Dataset
+          </button>
+          <button id="btnDownload" onclick="downloadDataset()" class="w-full py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold text-xs border border-slate-700 flex items-center justify-center gap-2 transition">
+            💾 Download File
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Metric Badges -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+        <div class="text-xs text-slate-400 uppercase font-bold">Eval Cases Extracted</div>
+        <div id="metricCases" class="text-xl font-bold text-brand-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+        <div class="text-xs text-slate-400 uppercase font-bold">Assertions Created</div>
+        <div id="metricAssertions" class="text-xl font-bold text-emerald-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+        <div class="text-xs text-slate-400 uppercase font-bold">ANSI Artifacts Removed</div>
+        <div id="metricAnsi" class="text-xl font-bold text-amber-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 text-center">
+        <div class="text-xs text-slate-400 uppercase font-bold">Estimated Tokens</div>
+        <div id="metricTokens" class="text-xl font-bold text-cyan-400 mt-1">0</div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center hidden p-4">
+    <div class="bg-slate-900 border border-slate-700 max-w-md w-full rounded-2xl p-6 text-center shadow-2xl relative">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+      <div class="w-12 h-12 rounded-full bg-brand-500/20 text-brand-400 flex items-center justify-center mx-auto mb-4 text-2xl font-bold">
+        💎
+      </div>
+      <h3 class="text-xl font-bold text-white mb-1">Unlock Unlimited Eval Synthesizer</h3>
+      <p class="text-xs text-slate-400 mb-6">You have used your free run. Upgrade now to build unlimited LLM benchmarks, testsuites, and continuous eval pipelines.</p>
+
+      <div class="space-y-3 mb-6 text-left">
+        <a href="" target="_blank" class="block p-4 rounded-xl border border-brand-500 bg-brand-500/10 hover:bg-brand-500/20 transition group">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-slate-100 text-sm">$5 One-Time Access</span>
+            <span class="px-2 py-0.5 rounded text-[11px] font-bold bg-brand-500 text-white">Early Bird</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Lifetime unlimited eval conversions &amp; exports.</p>
+        </a>
+
+        <a href="" target="_blank" class="block p-4 rounded-xl border border-slate-700 bg-slate-950/60 hover:border-slate-600 transition group">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-slate-100 text-sm">$9/month Pro Unlimited</span>
+            <span class="text-xs text-slate-400">Continuous Evals</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Priority CLI updates &amp; automated CI/CD runners.</p>
+        </a>
+      </div>
+
+      <!-- Promo code unlock bypass -->
+      <div class="pt-4 border-t border-slate-800 text-left">
+        <label class="text-[11px] text-slate-400 font-medium block mb-1">Already have a License Code?</label>
+        <div class="flex gap-2">
+          <input id="licenseCodeInput" type="text" placeholder="Enter PRO5 or PRO20" class="bg-slate-950 border border-slate-800 text-xs px-3 py-2 rounded-lg text-slate-200 flex-1 uppercase focus:outline-none focus:border-brand-500">
+          <button onclick="verifyPromoCode()" class="bg-slate-800 hover:bg-slate-700 text-xs px-3 py-2 rounded-lg text-slate-200 font-semibold">
+            Apply
+          </button>
+        </div>
+        <p id="codeMessage" class="text-[11px] mt-1.5 hidden font-medium"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-emerald-600 text-white px-4 py-2.5 rounded-lg shadow-xl text-xs font-semibold transform translate-y-20 opacity-0 transition-all duration-300 pointer-events-none z-50 flex items-center gap-2">
+    <span>✓</span> <span id="toastMessage">Success</span>
+  </div>
+
+  <script>
+    // Initialize Credit System
+    const STORAGE_KEY = 'app_runs_remaining';
+    const UNLIMITED_KEY = 'app_is_pro_unlimited';
+
+    function getRunsRemaining() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') return Infinity;
+      const stored = localStorage.getItem(STORAGE_KEY);
+      if (stored === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(stored, 10);
+    }
+
+    function updateCreditUI() {
+      const runs = getRunsRemaining();
+      const badge = document.getElementById('creditBadge');
+      const countSpan = document.getElementById('runsLeftCount');
+      if (runs === Infinity) {
+        badge.className = 'px-3 py-1 text-xs rounded-full border border-emerald-500/30 bg-emerald-500/10 text-emerald-400 font-semibold flex items-center gap-1.5';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span> Pro Lifetime Unlimited';
+      } else {
+        countSpan.textContent = runs;
+        if (runs <= 0) {
+          badge.className = 'px-3 py-1 text-xs rounded-full border border-rose-500/30 bg-rose-500/10 text-rose-400 font-semibold flex items-center gap-1.5';
+        }
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toastMessage').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+    function verifyPromoCode() {
+      const code = document.getElementById('licenseCodeInput').value.trim().toUpperCase();
+      const msg = document.getElementById('codeMessage');
+      if (code === 'PRO5' || code === 'PRO20') {
+        localStorage.setItem(UNLIMITED_KEY, 'true');
+        msg.className = 'text-[11px] mt-1.5 text-emerald-400 block';
+        msg.textContent = 'License activated! Pro unlimited access unlocked.';
+        updateCreditUI();
+        setTimeout(() => {
+          closePaywallModal();
+          showToast('Pro License Activated!');
+        }, 1000);
+      } else {
+        msg.className = 'text-[11px] mt-1.5 text-rose-400 block';
+        msg.textContent = 'Invalid promo code. Please check and retry.';
+      }
+    }
+
+    // Sample Terminal Trace
+    function loadSample() {
+      const sample = `[32muser@infra-agent:~$ [0mpython3 --version
+Python 3.11.8
+[32muser@infra-agent:~$ [0mgit status --porcelain
+ M src/eval_runner.py
+?? tests/test_bench.py
+[32muser@infra-agent:~$ [0mcurl -s -X POST https://api.openai.com/v1/models -H "Authorization: Bearer test-key"
+{"error": {"message": "Invalid API key", "type": "invalid_request_error"}}
+[32muser@infra-agent:~$ [0mpytest tests/test_bench.py -q
+. [100%]
+1 passed in 0.08s`;
+      document.getElementById('rawInput').value = sample;
+      showToast('Sample terminal log loaded');
+    }
+
+    function clearInput() {
+      document.getElementById('rawInput').value = '';
+      document.getElementById('outputResult').value = '';
+      document.getElementById('metricCases').textContent = '0';
+      document.getElementById('metricAssertions').textContent = '0';
+      document.getElementById('metricAnsi').textContent = '0';
+      document.getElementById('metricTokens').textContent = '0';
+      document.getElementById('statsBadge').textContent = 'Cleared';
+    }
+
+    // Core Transformation Engine
+    function cleanAnsi(text) {
+      // Standard ANSI escape code regex
+      const ansiRegex = /[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g;
+      const matchCount = (text.match(ansiRegex) || []).length;
+      const cleaned = text.replace(ansiRegex, '');
+      return { cleaned, matchCount };
+    }
+
+    function parseSessions(rawText, promptStyle) {
+      const lines = rawText.split(/\r?\n/);
+      const sessions = [];
+      let currentCommand = null;
+      let currentOutputLines = [];
+
+      // Detection regex for command lines
+      let regexPrompt;
+      if (promptStyle === 'dollar') {
+        regexPrompt = /^(?:.*\$\s+)(.*)$/;
+      } else if (promptStyle === 'gt') {
+        regexPrompt = /^(?:.*>\s+)(.*)$/;
+      } else if (promptStyle === 'custom') {
+        regexPrompt = /^(?:\[?[\w.-]+@[\w.-]+.*[\]#\$]\s+)(.*)$/;
+      } else {
+        // Auto-detect
+        regexPrompt = /^(?:.*(?:\$|>|#)\s+)(.*)$/;
+      }
+
+      for (let i = 0; i < lines.length; i++) {
+        const line = lines[i];
+        const match = line.match(regexPrompt);
+
+        if (match) {
+          // If there's an ongoing command, push to sessions
+          if (currentCommand !== null) {
+            sessions.push({
+              command: currentCommand.trim(),
+              output: currentOutputLines.join('\n').trim()
+            });
+          }
+          currentCommand = match[1];
+          currentOutputLines = [];
+        } else {
+          if (currentCommand !== null) {
+            currentOutputLines.push(line);
+          }
+        }
+      }
+
+      if (currentCommand !== null) {
+        sessions.push({
+          command: currentCommand.trim(),
+          output: currentOutputLines.join('\n').trim()
+        });
+      }
+
+      // Fallback: If no shell prompt recognized, treat lines into alternating command-response or single case
+      if (sessions.length === 0 && rawText.trim().length > 0) {
+        const chunks = rawText.trim().split(/\n\n+/);
+        chunks.forEach((chunk, idx) => {
+          const parts = chunk.split(/\n/);
+          sessions.push({
+            command: parts[0] ? parts[0].trim() : `step_${idx + 1}`,
+            output: parts.slice(1).join('\n').trim()
+          });
+        });
+      }
+
+      return sessions;
+    }
+
+    function buildPromptfooYaml(sessions, autoNegative) {
+      let yaml = "# Promptfoo LLM Eval Benchmark Suite\n# Generated by EvalCraft (Eval-Driven Development)\n\nprompts:\n  - 'Execute shell command and produce expected outputs for terminal-bench'\n\ntests:\n";
+      let totalAssertions = 0;
+
+      sessions.forEach((s, idx) => {
+        const escapedCmd = s.command.replace(/'/g, "''");
+        yaml += `  - description: "Test Case #${idx + 1}: ${escapedCmd}"\n`;
+        yaml += `    vars:\n      command: '${escapedCmd}'\n`;
+        yaml += `    assert:\n`;
+
+        // Main substring check
+        if (s.output.length > 0) {
+          // First meaningful line as substring
+          const firstNonEmpty = s.output.split('\n').find(l => l.trim().length > 0) || s.output.substring(0, 40);
+          yaml += `      - type: contains\n        value: '${firstNonEmpty.replace(/'/g, "''")}'\n`;
+          totalAssertions++;
+        } else {
+          yaml += `      - type: equals\n        value: ''\n`;
+          totalAssertions++;
+        }
+
+        // Regex / guardrail assertion
+        if (autoNegative) {
+          yaml += `      - type: not-contains\n        value: 'FATAL'\n`;
+          yaml += `      - type: not-contains\n        value: 'Segmentation fault'\n`;
+          totalAssertions += 2;
+        }
+      });
+
+      return { outputStr: yaml, totalAssertions };
+    }
+
+    function buildJsonlEvals(sessions, autoNegative) {
+      const lines = [];
+      let totalAssertions = 0;
+
+      sessions.forEach((s, idx) => {
+        const assertions = [];
+        if (s.output.length > 0) {
+          assertions.push({ type: 'includes', value: s.output.slice(0, 100) });
+          totalAssertions++;
+        }
+        if (autoNegative) {
+          assertions.push({ type: 'not_includes', value: 'command not found' });
+          totalAssertions++;
+        }
+
+        const item = {
+          id: `case_${idx + 1}`,
+          input: [
+            { role: "system", content: "You are an autonomous CLI agent in Terminal-Bench environment." },
+            { role: "user", content: s.command }
+          ],
+          ideal: s.output,
+          assertions: assertions
+        };
+        lines.push(JSON.stringify(item));
+      });
+
+      return { outputStr: lines.join('\n'), totalAssertions };
+    }
+
+    function buildTerminalBenchJson(sessions, autoNegative) {
+      let totalAssertions = 0;
+      const suite = {
+        benchmark: "Terminal-Bench Eval Suite",
+        version: "1.0.0",
+        created_at: new Date().toISOString(),
+        cases: sessions.map((s, idx) => {
+          const guard = autoNegative ? ["command not found", "Segmentation fault", "SyntaxError"] : [];
+          totalAssertions += 1 + guard.length;
+          return {
+            id: `tb_test_${idx + 1}`,
+            prompt: s.command,
+            expected_stdout_snippet: s.output.slice(0, 200),
+            forbidden_tokens: guard,
+            exit_code: 0
+          };
+        })
+      };
+      return { outputStr: JSON.stringify(suite, null, 2), totalAssertions };
+    }
+
+    function handleExecuteConversion() {
+      const runs = getRunsRemaining();
+      if (runs <= 0 && localStorage.getItem(UNLIMITED_KEY) !== 'true') {
+        openPaywallModal();
+        return;
+      }
+
+      const inputVal = document.getElementById('rawInput').value;
+      if (!inputVal.trim()) {
+        showToast('Please paste terminal logs or prompt traces first');
+        return;
+      }
+
+      // Deduct Run credit if not unlimited
+      if (localStorage.getItem(UNLIMITED_KEY) !== 'true') {
+        localStorage.setItem(STORAGE_KEY, (runs - 1).toString());
+        updateCreditUI();
+      }
+
+      // Perform processing
+      const stripAnsiVal = document.getElementById('optStripAnsi').checked;
+      const promptStyle = document.getElementById('promptStyle').value;
+      const targetFormat = document.getElementById('targetFormat').value;
+      const autoNegative = document.getElementById('optAutoNegative').checked;
+
+      let workingText = inputVal;
+      let strippedCount = 0;
+
+      if (stripAnsiVal) {
+        const res = cleanAnsi(workingText);
+        workingText = res.cleaned;
+        strippedCount = res.matchCount;
+      }
+
+      const parsedCases = parseSessions(workingText, promptStyle);
+      let finalOutput = '';
+      let assertionsCount = 0;
+
+      if (targetFormat === 'promptfoo') {
+        const built = buildPromptfooYaml(parsedCases, autoNegative);
+        finalOutput = built.outputStr;
+        assertionsCount = built.totalAssertions;
+      } else if (targetFormat === 'jsonl') {
+        const built = buildJsonlEvals(parsedCases, autoNegative);
+        finalOutput = built.outputStr;
+        assertionsCount = built.totalAssertions;
+      } else {
+        const built = buildTerminalBenchJson(parsedCases, autoNegative);
+        finalOutput = built.outputStr;
+        assertionsCount = built.totalAssertions;
+      }
+
+      // Update DOM
+      document.getElementById('outputResult').value = finalOutput;
+      document.getElementById('metricCases').textContent = parsedCases.length;
+      document.getElementById('metricAssertions').textContent = assertionsCount;
+      document.getElementById('metricAnsi').textContent = strippedCount;
+
+      // Rough token estimation: 1 token ~= 4 chars
+      const estTokens = Math.round(finalOutput.length / 4);
+      document.getElementById('metricTokens').textContent = estTokens.toLocaleString();
+      document.getElementById('statsBadge').textContent = `${parsedCases.length} Cases Synthesized`;
+
+      showToast('LLM Eval Dataset generated!');
+    }
+
+    function copyToClipboard() {
+      const out = document.getElementById('outputResult').value;
+      if (!out) {
+        showToast('Nothing to copy. Synthesize first.');
+        return;
+      }
+      navigator.clipboard.writeText(out).then(() => {
+        showToast('Copied dataset to clipboard!');
+      }).catch(() => {
+        showToast('Clipboard access denied');
+      });
+    }
+
+    function downloadDataset() {
+      const out = document.getElementById('outputResult').value;
+      if (!out) {
+        showToast('Dataset is empty');
+        return;
+      }
+      const targetFormat = document.getElementById('targetFormat').value;
+      let ext = 'json';
+      let mime = 'application/json';
+      if (targetFormat === 'promptfoo') {
+        ext = 'yaml';
+        mime = 'text/yaml';
+      } else if (targetFormat === 'jsonl') {
+        ext = 'jsonl';
+        mime = 'application/x-ndjson';
+      }
+
+      const blob = new Blob([out], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `evalcraft_dataset_${Date.now()}.${ext}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`Downloaded .${ext} eval benchmark!`);
+    }
+
+    // On page load
+    document.addEventListener('DOMContentLoaded', () => {
+      updateCreditUI();
+    });
+  </script>
+</body>
+</html>

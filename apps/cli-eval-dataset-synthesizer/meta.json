@@ -1,0 +1,17 @@
+{
+  "app_slug": "cli-eval-dataset-synthesizer",
+  "title": "EvalCraft: Terminal & Prompt Log to LLM Eval Dataset Synthesizer",
+  "target_pain": "AI eval-driven development (evals like Terminal-Bench and Promptfoo) requires clean structured datasets, but developers have messy terminal traces, ANSI codes, and unstructured prompt logs that take hours of manual regexing to format into benchmark test suites.",
+  "key_features": [
+    "Instant ANSI & escape sequence stripper and shell prompt cleaner",
+    "Multi-turn command/output chunker with automated assertion generator (exit code, regex, must-not-contain error guards)",
+    "Exports to Promptfoo YAML, OpenAI Evals JSONL, and Terminal-Bench JSON formats",
+    "Real-time token counter & benchmark complexity metrics",
+    "One-click copy and instant file download (.jsonl / .yaml / .json)"
+  ],
+  "category": "Developer Tools / AI Engineering",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
