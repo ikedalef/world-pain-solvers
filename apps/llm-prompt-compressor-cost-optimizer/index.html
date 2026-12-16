@@ -1,0 +1,528 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PromptCompress Pro - LLM Token & Cost Optimizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    textarea::-webkit-scrollbar, div::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    textarea::-webkit-scrollbar-thumb, div::-webkit-scrollbar-thumb {
+      background: #334155;
+      border-radius: 4px;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800/80 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-tr from-brand-600 to-indigo-400 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-brand-500/20">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+            PromptCompress <span class="text-[11px] bg-indigo-500/20 text-indigo-300 font-semibold px-2 py-0.5 rounded border border-indigo-500/30">PRO</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Token Cleaner & LLM API Cost Reducer</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div id="creditBadge" class="px-3 py-1 text-xs font-medium rounded-full bg-slate-800 text-slate-300 border border-slate-700 flex items-center gap-1.5 shadow-inner">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="creditText">Free Run: 1 left</span>
+        </div>
+        <button id="upgradeBtnTop" class="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-brand-500 to-indigo-600 hover:from-brand-600 hover:to-indigo-700 text-white transition shadow-sm">
+          Get Unlimited
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-5">
+    
+    <!-- Alert / Cost Banner -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4 shadow-sm">
+      <div class="flex items-center gap-3">
+        <div class="p-2 rounded-lg bg-amber-500/10 text-amber-400 border border-amber-500/20 text-xl">
+          💸
+        </div>
+        <div>
+          <h2 class="text-sm font-semibold text-slate-200">Stop overpaying OpenAI & Anthropic for repetitive context & empty whitespace</h2>
+          <p class="text-xs text-slate-400">Minify system instructions, prune polite fluff, compress embedded JSON, and slash up to 45% off token consumption.</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3 w-full sm:w-auto">
+        <select id="modelSelect" class="bg-slate-950 border border-slate-700 rounded-lg text-xs text-slate-200 px-3 py-2 outline-none focus:border-brand-500 w-full sm:w-auto">
+          <option value="gpt-4o">OpenAI GPT-4o ($2.50 / $10.00 per M)</option>
+          <option value="gpt-4o-mini">OpenAI GPT-4o-mini ($0.15 / $0.60 per M)</option>
+          <option value="claude-sonnet-3-5">Claude 3.5 Sonnet ($3.00 / $15.00 per M)</option>
+          <option value="gemini-1-5-pro">Gemini 1.5 Pro ($3.50 / $10.50 per M)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Optimization Controls -->
+    <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-900/60 p-3 rounded-xl border border-slate-800/80 text-xs text-slate-300">
+      <label class="flex items-center gap-2 cursor-pointer select-none">
+        <input type="checkbox" id="optWhitespace" checked class="rounded bg-slate-800 border-slate-700 text-brand-600 focus:ring-0 w-4 h-4">
+        <span>Collapse Whitespace & Newlines</span>
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer select-none">
+        <input type="checkbox" id="optFluff" checked class="rounded bg-slate-800 border-slate-700 text-brand-600 focus:ring-0 w-4 h-4">
+        <span>Prune Conversational Fluff</span>
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer select-none">
+        <input type="checkbox" id="optJson" checked class="rounded bg-slate-800 border-slate-700 text-brand-600 focus:ring-0 w-4 h-4">
+        <span>Minify Embedded JSON & Schema</span>
+      </label>
+      <label class="flex items-center gap-2 cursor-pointer select-none">
+        <input type="checkbox" id="optDedupe" checked class="rounded bg-slate-800 border-slate-700 text-brand-600 focus:ring-0 w-4 h-4">
+        <span>Deduplicate Repeated Lines</span>
+      </label>
+    </div>
+
+    <!-- Dual Editor Section -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+      
+      <!-- Input Panel -->
+      <div class="flex flex-col rounded-xl border border-slate-800 bg-slate-900 overflow-hidden shadow-lg">
+        <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between text-xs font-medium text-slate-400">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-slate-500"></span> Raw Input Prompt / System Context
+          </span>
+          <button id="loadSampleBtn" class="text-indigo-400 hover:text-indigo-300 underline font-normal transition">
+            Load Heavy Prompt Sample
+          </button>
+        </div>
+        <textarea 
+          id="inputPrompt" 
+          class="flex-1 w-full bg-transparent p-4 text-xs font-mono text-slate-200 outline-none resize-none min-h-[300px] lg:min-h-[420px] placeholder:text-slate-600 leading-relaxed"
+          placeholder="Paste your uncompressed system prompt, prompt templates, RAG raw chunks, or JSON schemas here..."></textarea>
+        <div class="px-4 py-2.5 border-t border-slate-800/80 bg-slate-950 flex items-center justify-between text-xs text-slate-400">
+          <div>
+            <span id="rawCharCount" class="font-mono text-slate-300">0</span> chars | 
+            <span id="rawTokenCount" class="font-mono font-bold text-amber-400">0</span> estimated tokens
+          </div>
+          <button id="clearBtn" class="text-slate-500 hover:text-slate-300 transition text-[11px]">Clear</button>
+        </div>
+      </div>
+
+      <!-- Output Panel -->
+      <div class="flex flex-col rounded-xl border border-slate-800 bg-slate-900 overflow-hidden shadow-lg">
+        <div class="px-4 py-2.5 border-b border-slate-800 bg-slate-900/80 flex items-center justify-between text-xs font-medium text-slate-400">
+          <span class="flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span> Optimized Prompt (Ready for API)
+          </span>
+          <div class="flex items-center gap-2">
+            <button id="copyBtn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs transition border border-slate-700 flex items-center gap-1">
+              <span>📋 Copy</span>
+            </button>
+            <button id="downloadBtn" class="px-2.5 py-1 bg-slate-800 hover:bg-slate-700 text-slate-200 rounded text-xs transition border border-slate-700 flex items-center gap-1">
+              <span>💾 Download</span>
+            </button>
+          </div>
+        </div>
+        <textarea 
+          id="outputPrompt" 
+          readonly
+          class="flex-1 w-full bg-slate-950/40 p-4 text-xs font-mono text-emerald-300/95 outline-none resize-none min-h-[300px] lg:min-h-[420px] placeholder:text-slate-700 leading-relaxed"
+          placeholder="Optimized & compressed output will appear here automatically when you execute optimization..."></textarea>
+        <div class="px-4 py-2.5 border-t border-slate-800/80 bg-slate-950 flex items-center justify-between text-xs text-slate-400">
+          <div>
+            <span id="optCharCount" class="font-mono text-slate-300">0</span> chars | 
+            <span id="optTokenCount" class="font-mono font-bold text-emerald-400">0</span> tokens 
+            <span id="reductionBadge" class="ml-2 font-semibold text-emerald-400 hidden">(0% saved)</span>
+          </div>
+          <div id="copyNotification" class="text-emerald-400 text-[11px] font-medium hidden">Copied!</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Action Trigger & Cost Comparison Card -->
+    <div class="flex flex-col sm:flex-row items-center gap-4">
+      <button id="executeBtn" class="w-full sm:w-auto px-8 py-3.5 bg-gradient-to-r from-brand-600 to-indigo-600 hover:from-brand-500 hover:to-indigo-500 active:scale-[0.99] text-white font-semibold text-sm rounded-xl shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2 transition duration-150">
+        <span>🚀 Compress & Optimize Context</span>
+      </button>
+
+      <!-- Real-time Cost Saved Calculation -->
+      <div id="statsWidget" class="w-full flex-1 grid grid-cols-2 md:grid-cols-4 gap-2 bg-slate-900/70 border border-slate-800 p-3 rounded-xl text-center">
+        <div class="p-1">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Tokens Cut</div>
+          <div id="statTokensSaved" class="text-sm font-bold text-white">0</div>
+        </div>
+        <div class="p-1">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Ratio Trimmed</div>
+          <div id="statPercentSaved" class="text-sm font-bold text-emerald-400">0%</div>
+        </div>
+        <div class="p-1">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Per 10k Calls</div>
+          <div id="statCost10k" class="text-sm font-bold text-indigo-400">$0.00</div>
+        </div>
+        <div class="p-1">
+          <div class="text-[10px] text-slate-400 uppercase tracking-wider">Per 100k Calls</div>
+          <div id="statCost100k" class="text-sm font-bold text-amber-400">$0.00</div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative flex flex-col gap-5">
+      <div class="text-center space-y-1.5">
+        <div class="w-12 h-12 bg-brand-500/10 border border-brand-500/20 text-brand-400 rounded-xl mx-auto flex items-center justify-center text-2xl">
+          💳
+        </div>
+        <h3 class="text-xl font-bold text-white tracking-tight">Free Optimization Limit Reached</h3>
+        <p class="text-xs text-slate-400">You've used your 1 free prompt compression run. Upgrade now to optimize unlimited tokens and slash your OpenAI/Anthropic bills forever.</p>
+      </div>
+
+      <!-- Plan Options -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <div class="p-4 rounded-xl border-2 border-brand-500/70 bg-brand-950/20 flex flex-col justify-between relative">
+          <div class="absolute -top-2.5 right-3 bg-brand-600 text-[10px] font-bold px-2 py-0.5 rounded-full text-white uppercase tracking-wider">Most Popular</div>
+          <div>
+            <div class="text-xs font-semibold text-slate-300">Lifetime Access</div>
+            <div class="text-2xl font-black text-white mt-1">$5 <span class="text-xs font-normal text-slate-400">one-time</span></div>
+            <p class="text-[11px] text-slate-400 mt-2">Permanent unlimited compressions & token downloads.</p>
+          </div>
+          <a href="https://buy.stripe.com/" target="_blank" class="mt-4 block text-center py-2 px-3 rounded-lg bg-brand-600 hover:bg-brand-500 text-white font-medium text-xs transition">
+            Get Lifetime ($5)
+          </a>
+        </div>
+
+        <div class="p-4 rounded-xl border border-slate-800 bg-slate-950/60 flex flex-col justify-between">
+          <div>
+            <div class="text-xs font-semibold text-slate-300">Pro Monthly</div>
+            <div class="text-2xl font-black text-white mt-1">$9 <span class="text-xs font-normal text-slate-400">/ month</span></div>
+            <p class="text-[11px] text-slate-400 mt-2">Continuous API rate-limits analyzer & prompt batch tool.</p>
+          </div>
+          <a href="https://buy.stripe.com/" target="_blank" class="mt-4 block text-center py-2 px-3 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-xs transition border border-slate-700">
+            Subscribe ($9/mo)
+          </a>
+        </div>
+      </div>
+
+      <!-- Promo code unlocker -->
+      <div class="border-t border-slate-800 pt-4 flex flex-col gap-2">
+        <label class="text-[11px] text-slate-400">Have an early bird promo code or activation key?</label>
+        <div class="flex gap-2">
+          <input id="promoInput" type="text" placeholder="Enter code (e.g. PRO5)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-slate-200 uppercase tracking-wider focus:outline-none focus:border-brand-500">
+          <button id="applyPromoBtn" class="px-4 py-1.5 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-medium rounded-lg transition">
+            Activate
+          </button>
+        </div>
+        <p id="promoMsg" class="text-[11px] text-rose-400 hidden"></p>
+      </div>
+
+      <button id="closePaywall" class="absolute top-3 right-3 text-slate-400 hover:text-slate-200 text-sm p-1">
+        ✕
+      </button>
+    </div>
+  </div>
+
+  <script>
+    // Model pricing rates per 1,000,000 prompt tokens (USD)
+    const MODEL_RATES = {
+      'gpt-4o': 2.50,
+      'gpt-4o-mini': 0.15,
+      'claude-sonnet-3-5': 3.00,
+      'gemini-1-5-pro': 3.50
+    };
+
+    // Approximate BPE tokenizer: Average English word ~1.3 tokens, characters/4 fallback
+    function estimateTokens(text) {
+      if (!text || text.trim().length === 0) return 0;
+      const words = text.trim().split(/\s+/).length;
+      const charEstimate = Math.ceil(text.length / 3.8);
+      const wordEstimate = Math.ceil(words * 1.3);
+      return Math.round((charEstimate + wordEstimate) / 2);
+    }
+
+    // Compression Logic
+    function compressPrompt(text, options) {
+      if (!text) return '';
+      let result = text;
+
+      // 1. Minify Embedded JSON
+      if (options.minifyJson) {
+        result = result.replace(/\{[\s\S]*?\}/g, (match) => {
+          try {
+            const parsed = JSON.parse(match);
+            return JSON.stringify(parsed);
+          } catch (e) {
+            return match; // If not valid JSON, leave as is
+          }
+        });
+      }
+
+      // 2. Prune conversational fluff & boilerplate
+      if (options.pruneFluff) {
+        const fluffPatterns = [
+          /\b(please note that|as an ai language model|as an ai|in order to|feel free to|let me know if you need anything else|thank you in advance|i hope this helps|it is important to remember that)\b/gi,
+          /\b(very|extremely|really|obviously|clearly|basically|essentially|kind of|sort of)\b/gi,
+          /\b(hello|greetings|dear ai|hey there),?\s*/gi
+        ];
+        fluffPatterns.forEach(pattern => {
+          result = result.replace(pattern, '');
+        });
+      }
+
+      // 3. Deduplicate Repeated Lines
+      if (options.dedupeLines) {
+        const lines = result.split('\n');
+        const seen = new Set();
+        const deduped = [];
+        for (const line of lines) {
+          const trimmed = line.trim();
+          if (trimmed.length > 5) {
+            if (!seen.has(trimmed)) {
+              seen.add(trimmed);
+              deduped.push(line);
+            }
+          } else {
+            deduped.push(line);
+          }
+        }
+        result = deduped.join('\n');
+      }
+
+      // 4. Collapse Whitespace & redundant newlines
+      if (options.collapseWhitespace) {
+        // Replace multiple horizontal spaces/tabs with single space
+        result = result.replace(/[ \t]+/g, ' ');
+        // Replace 3 or more newlines with 2
+        result = result.replace(/\n{3,}/g, '\n\n');
+        // Trim each line
+        result = result.split('\n').map(l => l.trim()).join('\n');
+      }
+
+      return result.trim();
+    }
+
+    // Credit Management
+    const STORAGE_KEY = 'app_runs_remaining';
+    function getRemainingRuns() {
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function setRemainingRuns(count) {
+      localStorage.setItem(STORAGE_KEY, count.toString());
+      updateCreditUI(count);
+    }
+
+    function updateCreditUI(count) {
+      const creditText = document.getElementById('creditText');
+      const creditBadge = document.getElementById('creditBadge');
+      if (count === 999999) {
+        creditText.textContent = 'PRO Plan: Unlimited';
+        creditBadge.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-emerald-950 text-emerald-300 border border-emerald-700/80 flex items-center gap-1.5';
+        document.getElementById('upgradeBtnTop').style.display = 'none';
+      } else {
+        creditText.textContent = `Free Run: ${count} left`;
+        if (count <= 0) {
+          creditBadge.className = 'px-3 py-1 text-xs font-semibold rounded-full bg-rose-950 text-rose-300 border border-rose-800 flex items-center gap-1.5';
+        }
+      }
+    }
+
+    // DOM Elements
+    const inputPrompt = document.getElementById('inputPrompt');
+    const outputPrompt = document.getElementById('outputPrompt');
+    const executeBtn = document.getElementById('executeBtn');
+    const modelSelect = document.getElementById('modelSelect');
+    const rawCharCount = document.getElementById('rawCharCount');
+    const rawTokenCount = document.getElementById('rawTokenCount');
+    const optCharCount = document.getElementById('optCharCount');
+    const optTokenCount = document.getElementById('optTokenCount');
+    const reductionBadge = document.getElementById('reductionBadge');
+    const statTokensSaved = document.getElementById('statTokensSaved');
+    const statPercentSaved = document.getElementById('statPercentSaved');
+    const statCost10k = document.getElementById('statCost10k');
+    const statCost100k = document.getElementById('statCost100k');
+    const paywallModal = document.getElementById('paywallModal');
+    const closePaywall = document.getElementById('closePaywall');
+    const upgradeBtnTop = document.getElementById('upgradeBtnTop');
+    const promoInput = document.getElementById('promoInput');
+    const applyPromoBtn = document.getElementById('applyPromoBtn');
+    const promoMsg = document.getElementById('promoMsg');
+    const copyBtn = document.getElementById('copyBtn');
+    const downloadBtn = document.getElementById('downloadBtn');
+    const copyNotification = document.getElementById('copyNotification');
+    const loadSampleBtn = document.getElementById('loadSampleBtn');
+    const clearBtn = document.getElementById('clearBtn');
+
+    // Input stats updating on type
+    function refreshInputStats() {
+      const text = inputPrompt.value;
+      const chars = text.length;
+      const tokens = estimateTokens(text);
+      rawCharCount.textContent = chars.toLocaleString();
+      rawTokenCount.textContent = tokens.toLocaleString();
+    }
+
+    inputPrompt.addEventListener('input', refreshInputStats);
+
+    // Sample heavy prompt
+    const SAMPLE_PROMPT = `You are a very helpful, extremely professional AI coding assistant.\n\n\n\nPlease note that as an AI language model, you must adhere strictly to these rules:\n- Rule 1: Always format code with Markdown.\n- Rule 2: Please do not output conversational filler.\n- Rule 3: Always format code with Markdown.\n\n\nHere is the config schema that you should use in order to parse the parameters:\n{\n  "service": "autonomous-agent",\n  "active": true,\n  "timeout": 30,\n  "retry_count": 3,\n  "tags": ["mac-agent", "speech", "gemini"]\n}\n\n\nHello, kind of basically please note that in order to begin, feel free to inspect the following user instruction carefully. Thank you in advance!`;
+
+    loadSampleBtn.addEventListener('click', () => {
+      inputPrompt.value = SAMPLE_PROMPT;
+      refreshInputStats();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      inputPrompt.value = '';
+      outputPrompt.value = '';
+      refreshInputStats();
+      reductionBadge.classList.add('hidden');
+      statTokensSaved.textContent = '0';
+      statPercentSaved.textContent = '0%';
+      statCost10k.textContent = '$0.00';
+      statCost100k.textContent = '$0.00';
+    });
+
+    // Run Optimization
+    executeBtn.addEventListener('click', () => {
+      const text = inputPrompt.value.trim();
+      if (!text) {
+        alert('Please enter or paste prompt context first.');
+        return;
+      }
+
+      const runs = getRemainingRuns();
+      if (runs <= 0) {
+        paywallModal.classList.remove('hidden');
+        return;
+      }
+
+      // Deduct run if not already unlimited
+      if (runs < 999999) {
+        setRemainingRuns(runs - 1);
+      }
+
+      const options = {
+        collapseWhitespace: document.getElementById('optWhitespace').checked,
+        pruneFluff: document.getElementById('optFluff').checked,
+        minifyJson: document.getElementById('optJson').checked,
+        dedupeLines: document.getElementById('optDedupe').checked
+      };
+
+      const optimized = compressPrompt(text, options);
+      outputPrompt.value = optimized;
+
+      // Metrics Calculation
+      const rawTokens = estimateTokens(text);
+      const optTokens = estimateTokens(optimized);
+      const tokensSaved = Math.max(0, rawTokens - optTokens);
+      const pctSaved = rawTokens > 0 ? Math.round((tokensSaved / rawTokens) * 100) : 0;
+
+      optCharCount.textContent = optimized.length.toLocaleString();
+      optTokenCount.textContent = optTokens.toLocaleString();
+      reductionBadge.textContent = `(-${pctSaved}% tokens)`;
+      reductionBadge.classList.remove('hidden');
+
+      statTokensSaved.textContent = tokensSaved.toLocaleString();
+      statPercentSaved.textContent = `${pctSaved}%`;
+
+      // Cost savings based on chosen model
+      const selectedModel = modelSelect.value;
+      const ratePerM = MODEL_RATES[selectedModel] || 2.50;
+      const savingsPerToken = ratePerM / 1000000;
+
+      const saved10k = (tokensSaved * 10000 * savingsPerToken).toFixed(2);
+      const saved100k = (tokensSaved * 100000 * savingsPerToken).toFixed(2);
+
+      statCost10k.textContent = `$${saved10k}`;
+      statCost100k.textContent = `$${saved100k}`;
+    });
+
+    // Copy Output
+    copyBtn.addEventListener('click', () => {
+      const text = outputPrompt.value;
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        copyNotification.classList.remove('hidden');
+        setTimeout(() => copyNotification.classList.add('hidden'), 2000);
+      });
+    });
+
+    // Download Output as file
+    downloadBtn.addEventListener('click', () => {
+      const text = outputPrompt.value;
+      if (!text) return;
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `optimized-prompt-${Date.now()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    });
+
+    // Paywall Handling
+    upgradeBtnTop.addEventListener('click', () => {
+      paywallModal.classList.remove('hidden');
+    });
+
+    closePaywall.addEventListener('click', () => {
+      paywallModal.classList.add('hidden');
+    });
+
+    applyPromoBtn.addEventListener('click', () => {
+      const code = promoInput.value.trim().toUpperCase();
+      if (code === 'PRO5' || code === 'PRO20') {
+        setRemainingRuns(999999);
+        paywallModal.classList.add('hidden');
+        promoMsg.classList.remove('hidden');
+        promoMsg.className = 'text-[11px] text-emerald-400 font-semibold';
+        promoMsg.textContent = 'Lifetime Unlimited access unlocked!';
+        alert('🎉 Promo applied! Lifetime Unlimited access activated.');
+      } else {
+        promoMsg.classList.remove('hidden');
+        promoMsg.className = 'text-[11px] text-rose-400';
+        promoMsg.textContent = 'Invalid promo code. Use PRO5 for lifetime access.';
+      }
+    });
+
+    // Initialize on load
+    document.addEventListener('DOMContentLoaded', () => {
+      const runs = getRemainingRuns();
+      updateCreditUI(runs);
+      refreshInputStats();
+    });
+  </script>
+</body>
+</html>

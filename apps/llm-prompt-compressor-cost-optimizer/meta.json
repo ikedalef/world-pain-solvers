@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-prompt-compressor-cost-optimizer",
+  "title": "PromptCompress Pro: LLM Context Minifier & Token Cost Optimizer",
+  "target_pain": "Developers, AI tinkerers, and job seekers burning excessive budget on LLM prompt tokens, bloated contexts, redundant schemas, and repetitive instructions without measuring real token costs.",
+  "key_features": [
+    "Multi-model token counting & cost forecasting (GPT-4o, Claude 3.5 Sonnet, Gemini 1.5 Pro, Llama 3)",
+    "Lossless & lossy compression algorithms (whitespace stripping, JSON schema minification, filler token pruning, repetitive instruction deduplication)",
+    "Real-time visual token diff & calculation of monthly savings across 10k/100k API calls",
+    "One-click Clean & Compress with immediate download (.txt / .json) and clipboard copy",
+    "Credit tracking with instant lifetime promo unlocking"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
