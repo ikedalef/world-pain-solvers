@@ -1,0 +1,17 @@
+{
+  "app_slug": "recap-sponsor-metrics-compiler",
+  "title": "RecapMetrics - Community & Sponsor Year-End Recap Engine",
+  "target_pain": "Manually aggregating raw community event logs, attendees, and sponsor lists into high-converting year-end recap reports and sponsor media kits.",
+  "key_features": [
+    "Raw CSV, TSV, or JSON log ingestion with smart column mapping",
+    "Instant KPI aggregation: Total Reach, Sponsor Impressions, Avg Engagement, and Top Highlights",
+    "Sponsor ROI & Exposure Matrix breakdown with automated value estimations",
+    "One-click Markdown Recap generator for GitHub READMEs, Substack, and Dev.to",
+    "Print-ready Executive HTML presentation cards with instant clipboard and CSV download"
+  ],
+  "category": "Developer Tools & Community Analytics",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
