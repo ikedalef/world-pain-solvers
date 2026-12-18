@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-context-pipeline-dataset-synthesizer",
+  "title": "LLM Context Pipeline & Dataset Sanitizer",
+  "target_pain": "Developers running hybrid frontier-to-local model workflows (Ollama, LM Studio, Claude, GPT) waste hours manually cleaning conversational logs, stripping frontier conversational filler, sanitizing markdown artifacts, and converting multi-turn transcripts into strict JSONL / ChatML / Alpaca training datasets.",
+  "key_features": [
+    "Multi-Format Ingestion: Parses raw transcripts, conversational markdown, Q&A blocks, or raw JSON arrays",
+    "Frontier Boilerplate Stripper: Automatically scrubs conversational filler ('As an AI...', 'Certainly! Here is...', 'Hope this helps!')",
+    "Prompt Formatter Engine: Instantly converts to ChatML, Llama-3 Header Format, Alpaca, or OpenAI JSONL",
+    "Real-time Token & Context Estimator with BPE subword heuristics",
+    "Direct Export: One-click JSONL, Markdown, or raw prompt downloads"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

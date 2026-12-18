@@ -1,0 +1,606 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LLM Context Pipeline & Dataset Sanitizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              500: '#22c55e',
+              600: '#16a34a',
+              700: '#15803d',
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    textarea::-webkit-scrollbar { width: 8px; height: 8px; }
+    textarea::-webkit-scrollbar-track { background: #0f172a; }
+    textarea::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased">
+
+  <!-- Sticky Header -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 lg:px-8 py-3.5 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="w-9 h-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-black text-xl">
+        ⚡
+      </div>
+      <div>
+        <h1 class="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+          LLM Pipeline Sanitizer
+          <span class="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-emerald-950 border border-emerald-800 text-emerald-400">Hybrid Workflow</span>
+        </h1>
+        <p class="text-xs text-slate-400">Frontier-to-Local Model Prompt & Dataset Pipeline</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <div id="credit-badge" class="px-3 py-1 rounded-full text-xs font-medium bg-slate-800 border border-slate-700 text-slate-300 flex items-center gap-1.5">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Free Runs: <strong id="runs-count" class="text-emerald-400">1</strong></span>
+      </div>
+      <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white transition-all shadow-sm">
+        Upgrade Pro
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Controls & Source Input Column -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3 shadow-md">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <label for="raw-input" class="text-xs font-semibold uppercase tracking-wider text-slate-400">
+            Raw Chat / Transcript / Prompts
+          </label>
+          <div class="flex items-center gap-2">
+            <button onclick="loadSampleData()" class="text-[11px] text-slate-400 hover:text-emerald-400 underline transition">
+              Insert Sample Conversation
+            </button>
+            <button onclick="clearInput()" class="text-[11px] text-rose-400/80 hover:text-rose-400 transition">
+              Clear
+            </button>
+          </div>
+        </div>
+
+        <textarea id="raw-input" rows="12" class="w-full bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-slate-200 placeholder-slate-600 focus:outline-none focus:border-emerald-500 transition resize-y" placeholder="Paste multi-turn conversation, Markdown chats (User: ... Assistant: ...), or JSON lines..."></textarea>
+
+        <!-- Settings Bar -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2 border-t border-slate-800">
+          <div>
+            <label class="block text-[11px] font-medium text-slate-400 mb-1">Target Output Format</label>
+            <select id="target-format" class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="openai-jsonl">OpenAI Chat JSONL (Fine-Tuning / Eval)</option>
+              <option value="chatml">ChatML Local LLM (&lt;|im_start|&gt;)</option>
+              <option value="llama3">Llama-3 Instruct Format</option>
+              <option value="alpaca">Alpaca JSON Format</option>
+              <option value="clean-text">Sanitized Plain Text Q&A</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-medium text-slate-400 mb-1">Default System Instruction</label>
+            <input type="text" id="system-instruction" value="You are an expert, concise technical assistant." class="w-full bg-slate-950 border border-slate-800 rounded-lg px-2.5 py-1.5 text-xs text-slate-200 focus:outline-none focus:border-emerald-500" />
+          </div>
+        </div>
+
+        <!-- Sanitize Options Checkboxes -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-2 text-xs text-slate-300">
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="opt-strip-filler" checked class="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0">
+            <span>Strip AI filler (Certainly!, As an AI...)</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="opt-clean-markdown" checked class="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0">
+            <span>Fix broken markdown fences</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="opt-trim-whitespace" checked class="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0">
+            <span>Normalize empty lines & tabs</span>
+          </label>
+          <label class="flex items-center gap-2 cursor-pointer">
+            <input type="checkbox" id="opt-dedup-pairs" class="rounded bg-slate-950 border-slate-700 text-emerald-500 focus:ring-0">
+            <span>Deduplicate repeating turns</span>
+          </label>
+        </div>
+
+        <button id="btn-transform" onclick="processPipeline()" class="w-full mt-2 py-3 bg-emerald-600 hover:bg-emerald-500 active:bg-emerald-700 font-semibold text-xs tracking-wide rounded-lg text-white transition flex items-center justify-center gap-2 shadow-lg shadow-emerald-950">
+          <span>⚡ Run Pipeline Transformation</span>
+        </button>
+      </div>
+    </section>
+
+    <!-- Transformed Output Column -->
+    <section class="lg:col-span-6 flex flex-col gap-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col gap-3 shadow-md flex-1">
+        <div class="flex items-center justify-between flex-wrap gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sanitized Output</span>
+            <span id="pill-stats" class="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300">0 Turns | 0 Tokens</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button id="btn-copy" onclick="copyOutput()" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition flex items-center gap-1">
+              <span>📋 Copy</span>
+            </button>
+            <button id="btn-download" onclick="downloadOutput()" class="text-xs px-2.5 py-1 rounded bg-slate-800 hover:bg-slate-700 text-emerald-400 border border-slate-700 transition flex items-center gap-1">
+              <span>💾 Download File</span>
+            </button>
+          </div>
+        </div>
+
+        <textarea id="transformed-output" readonly rows="17" class="w-full flex-1 bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs font-mono text-emerald-300 placeholder-slate-600 focus:outline-none resize-none" placeholder="Cleaned, formatted pipeline output will appear here directly in real-time..."></textarea>
+
+        <!-- Metrics Card -->
+        <div class="grid grid-cols-3 gap-2 p-2.5 rounded-lg bg-slate-950 border border-slate-800 text-center">
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Estimated Tokens</div>
+            <div id="metric-tokens" class="text-sm font-mono font-bold text-white">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Conversations</div>
+            <div id="metric-turns" class="text-sm font-mono font-bold text-white">0</div>
+          </div>
+          <div>
+            <div class="text-[10px] text-slate-400 uppercase">Bytes Saved</div>
+            <div id="metric-saved" class="text-sm font-mono font-bold text-emerald-400">0 B</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywall-modal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative flex flex-col gap-4 text-center">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">&times;</button>
+
+      <div class="w-12 h-12 mx-auto rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-2xl">
+        ⚡
+      </div>
+
+      <div>
+        <h2 class="text-lg font-bold text-white">Free Run Limit Reached</h2>
+        <p class="text-xs text-slate-400 mt-1">Unlock unlimited processing, large batch transformation, and all LLM formats instantly.</p>
+      </div>
+
+      <div class="grid grid-cols-1 gap-3 text-left my-1">
+        <a href="https://buy.stripe.com/" target="_blank" class="p-3.5 rounded-xl border border-emerald-500/50 bg-emerald-950/20 hover:bg-emerald-900/30 transition block">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-bold text-white">$5 One-Time (Lifetime Access)</span>
+            <span class="text-[10px] bg-emerald-500/20 text-emerald-300 font-bold px-2 py-0.5 rounded">POPULAR</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Early Bird access, forever unlimited runs.</p>
+        </a>
+
+        <a href="https://buy.stripe.com/" target="_blank" class="p-3.5 rounded-xl border border-slate-800 bg-slate-950 hover:bg-slate-800 transition block">
+          <div class="flex justify-between items-center">
+            <span class="text-sm font-bold text-white">$9/month (Pro Unlimited)</span>
+            <span class="text-xs text-slate-400">Monthly</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-0.5">Includes priority feature pipeline & support.</p>
+        </a>
+      </div>
+
+      <div class="border-t border-slate-800 pt-3 flex flex-col gap-2">
+        <div class="text-xs text-slate-400 text-left">Have a license key or promo coupon?</div>
+        <div class="flex gap-2">
+          <input id="promo-code" type="text" placeholder="Enter code (e.g. PRO5)" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-1.5 text-xs text-white focus:outline-none focus:border-emerald-500 uppercase font-mono">
+          <button onclick="redeemPromo()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-emerald-400 font-semibold text-xs rounded-lg transition">
+            Redeem
+          </button>
+        </div>
+        <p id="promo-msg" class="text-[11px] text-left hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-emerald-600 text-white text-xs px-4 py-2.5 rounded-lg shadow-xl pointer-events-none opacity-0 transition-opacity duration-300 z-50"></div>
+
+  <script>
+    // Storage & Access Logic
+    const STORAGE_KEY = 'app_runs_remaining';
+    const UNLIMITED_KEY = 'app_unlimited_access';
+
+    function getRunsRemaining() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') return Infinity;
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function decrementRuns() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') return;
+      let current = getRunsRemaining();
+      if (current > 0) {
+        current -= 1;
+        localStorage.setItem(STORAGE_KEY, current.toString());
+      }
+      updateUIBadges();
+    }
+
+    function updateUIBadges() {
+      const countEl = document.getElementById('runs-count');
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') {
+        countEl.textContent = 'PRO Unlimited';
+        countEl.className = 'text-emerald-400 font-bold';
+      } else {
+        const runs = getRunsRemaining();
+        countEl.textContent = runs.toString();
+        countEl.className = runs > 0 ? 'text-emerald-400' : 'text-rose-400 font-bold';
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      toast.textContent = msg;
+      toast.classList.remove('opacity-0');
+      setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2500);
+    }
+
+    function redeemPromo() {
+      const code = document.getElementById('promo-code').value.trim().toUpperCase();
+      const msg = document.getElementById('promo-msg');
+      if (code === 'PRO5' || code === 'PRO20' || code === 'LIFETIME') {
+        localStorage.setItem(UNLIMITED_KEY, 'true');
+        msg.textContent = 'Coupon applied successfully! Unlimited Lifetime unlocked.';
+        msg.className = 'text-[11px] text-emerald-400 text-left';
+        msg.classList.remove('hidden');
+        updateUIBadges();
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        msg.textContent = 'Invalid promo code. Please enter PRO5 or purchase access.';
+        msg.className = 'text-[11px] text-rose-400 text-left';
+        msg.classList.remove('hidden');
+      }
+    }
+
+    // Preset sample data
+    function loadSampleData() {
+      const sample = `User: Can you explain how to load a model with Ollama?\n` +
+`Assistant: Certainly! I would be glad to help you with that! Here is the explanation:\n` +
+`To load a model, run the CLI command:\n` +
+`\`\`\`bash\n` +
+`ollama run mistral\n` +
+`\`\`\`\n` +
+`I hope this helps! Let me know if you need any other assistance.\n\n` +
+`User: How do I change the temperature in the Modelfile?\n` +
+`Assistant: Sure thing! You can change the temperature by adding the following line:\n` +
+`PARAMETER temperature 0.2\n` +
+`Have a wonderful day coding!`;
+      
+      document.getElementById('raw-input').value = sample.trim();
+      showToast('Sample conversation loaded');
+    }
+
+    function clearInput() {
+      document.getElementById('raw-input').value = '';
+      document.getElementById('transformed-output').value = '';
+      updateStats(0, 0, 0);
+    }
+
+    // Heuristic Subword Token Estimator
+    function estimateTokens(text) {
+      if (!text) return 0;
+      const words = text.trim().split(/\s+/).filter(Boolean).length;
+      // Subword ratio ~ 1.33 words to tokens
+      const chars = text.length;
+      return Math.max(Math.round(words * 1.3), Math.round(chars / 3.8));
+    }
+
+    // AI Pleasantry & Filler Stripper
+    function scrubBoilerplate(text) {
+      let cleaned = text;
+      const fillers = [
+        /^certainly!?/im,
+        /^sure thing!?/im,
+        /^i would be glad to help you with that!?/im,
+        /^here is the explanation:?/im,
+        /^as an ai language model,?\s*/im,
+        /^as an ai,?\s*/im,
+        /i hope this helps!.*$/im,
+        /let me know if you have any questions.*$/im,
+        /let me know if you need any other assistance.*$/im,
+        /have a wonderful day.*$/im,
+        /feel free to ask.*$/im
+      ];
+
+      fillers.forEach(pattern => {
+        cleaned = cleaned.replace(pattern, '').trim();
+      });
+
+      return cleaned;
+    }
+
+    // Parse text into normalized turn objects: [ { role: 'user'|'assistant'|'system', content: '' } ]
+    function parseConversation(text) {
+      // Check if text is direct JSON format
+      const trimmed = text.trim();
+      if (trimmed.startsWith('{') || trimmed.startsWith('[')) {
+        try {
+          const parsed = JSON.parse(trimmed);
+          if (Array.isArray(parsed)) {
+            if (parsed.length > 0 && parsed[0].role && parsed[0].content) {
+              return parsed;
+            }
+            // Alpaca format array?
+            if (parsed.length > 0 && (parsed[0].instruction || parsed[0].output)) {
+              let turns = [];
+              parsed.forEach(item => {
+                turns.push({ role: 'user', content: (item.instruction + (item.input ? '\n' + item.input : '')).trim() });
+                turns.push({ role: 'assistant', content: item.output || '' });
+              });
+              return turns;
+            }
+          } else if (parsed.messages && Array.isArray(parsed.messages)) {
+            return parsed.messages;
+          }
+        } catch(e) {
+          // Not direct JSON, proceed with heuristic block parser
+        }
+      }
+
+      // Multi-line transcript parser (Handles User: / Assistant: or Human: / AI: or markdown blocks)
+      const lines = trimmed.split('\n');
+      const turns = [];
+      let currentRole = null;
+      let currentContent = [];
+
+      const roleRegex = /^(user|human|customer|assistant|ai|bot|system):\s*(.*)$/i;
+
+      lines.forEach(line => {
+        const match = line.match(roleRegex);
+        if (match) {
+          if (currentRole && currentContent.length > 0) {
+            turns.push({
+              role: currentRole,
+              content: currentContent.join('\n').trim()
+            });
+            currentContent = [];
+          }
+          const rawRole = match[1].toLowerCase();
+          if (rawRole === 'user' || rawRole === 'human' || rawRole === 'customer') {
+            currentRole = 'user';
+          } else if (rawRole === 'system') {
+            currentRole = 'system';
+          } else {
+            currentRole = 'assistant';
+          }
+          if (match[2]) {
+            currentContent.push(match[2]);
+          }
+        } else {
+          if (!currentRole) {
+            // Fallback starting role
+            currentRole = 'user';
+          }
+          currentContent.push(line);
+        }
+      });
+
+      if (currentRole && currentContent.length > 0) {
+        turns.push({
+          role: currentRole,
+          content: currentContent.join('\n').trim()
+        });
+      }
+
+      return turns;
+    }
+
+    function processPipeline() {
+      const runs = getRunsRemaining();
+      if (runs <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      const raw = document.getElementById('raw-input').value;
+      if (!raw.trim()) {
+        showToast('Please enter or paste input text');
+        return;
+      }
+
+      const format = document.getElementById('target-format').value;
+      const defaultSystem = document.getElementById('system-instruction').value.trim();
+      const stripFiller = document.getElementById('opt-strip-filler').checked;
+      const cleanMarkdown = document.getElementById('opt-clean-markdown').checked;
+      const trimWhitespace = document.getElementById('opt-trim-whitespace').checked;
+      const dedupPairs = document.getElementById('opt-dedup-pairs').checked;
+
+      let turns = parseConversation(raw);
+
+      if (turns.length === 0) {
+        showToast('Could not extract conversation turns.');
+        return;
+      }
+
+      // Transformation passes
+      let sanitized = turns.map(t => {
+        let c = t.content;
+        if (stripFiller && t.role === 'assistant') {
+          c = scrubBoilerplate(c);
+        }
+        if (cleanMarkdown) {
+          // fix trailing unclosed fences
+          const codeBlocks = (c.match(/```/g) || []).length;
+          if (codeBlocks % 2 !== 0) {
+            c = c + '\n```';
+          }
+        }
+        if (trimWhitespace) {
+          c = c.replace(/[ \t]+/g, ' ').replace(/\n{3,}/g, '\n\n').trim();
+        }
+        return { role: t.role, content: c };
+      });
+
+      // Deduplication pass if selected
+      if (dedupPairs) {
+        const seen = new Set();
+        sanitized = sanitized.filter(t => {
+          const key = t.role + ':' + t.content.substring(0, 80);
+          if (seen.has(key)) return false;
+          seen.add(key);
+          return true;
+        });
+      }
+
+      // Format Conversion
+      let outputString = '';
+      const initialBytes = new Blob([raw]).size;
+
+      if (format === 'openai-jsonl') {
+        // Package into standard OpenAI multi-turn lines
+        let messages = [];
+        if (defaultSystem && !sanitized.some(t => t.role === 'system')) {
+          messages.push({ role: 'system', content: defaultSystem });
+        }
+        sanitized.forEach(t => messages.push(t));
+        const lineObj = { messages: messages };
+        outputString = JSON.stringify(lineObj);
+      } else if (format === 'chatml') {
+        let res = '';
+        if (defaultSystem && !sanitized.some(t => t.role === 'system')) {
+          res += `<|im_start|>system\n${defaultSystem}<|im_end|>\n`;
+        }
+        sanitized.forEach(t => {
+          res += `<|im_start|>${t.role}\n${t.content}<|im_end|>\n`;
+        });
+        outputString = res.trim();
+      } else if (format === 'llama3') {
+        let res = '<|begin_of_text|>';
+        if (defaultSystem && !sanitized.some(t => t.role === 'system')) {
+          res += `<|start_header_id|>system<|end_header_id|>\n\n${defaultSystem}<|eot_id|>`;
+        }
+        sanitized.forEach(t => {
+          res += `<|start_header_id|>${t.role}<|end_header_id|>\n\n${t.content}<|eot_id|>`;
+        });
+        outputString = res;
+      } else if (format === 'alpaca') {
+        let alpacaPairs = [];
+        for (let i = 0; i < sanitized.length; i++) {
+          if (sanitized[i].role === 'user') {
+            const next = sanitized[i + 1];
+            alpacaPairs.push({
+              instruction: sanitized[i].content,
+              input: '',
+              output: (next && next.role === 'assistant') ? next.content : ''
+            });
+          }
+        }
+        outputString = JSON.stringify(alpacaPairs, null, 2);
+      } else {
+        // Plain text Q&A
+        outputString = sanitized.map(t => `${t.role.toUpperCase()}:\n${t.content}\n`).join('\n---\n\n');
+      }
+
+      document.getElementById('transformed-output').value = outputString;
+
+      // Stats & Usage tracking
+      const finalBytes = new Blob([outputString]).size;
+      const bytesSaved = Math.max(0, initialBytes - finalBytes);
+      const tokenCount = estimateTokens(outputString);
+      updateStats(tokenCount, sanitized.length, bytesSaved);
+
+      decrementRuns();
+      showToast('Transformation completed successfully');
+    }
+
+    function updateStats(tokens, turns, saved) {
+      document.getElementById('metric-tokens').textContent = tokens.toLocaleString();
+      document.getElementById('metric-turns').textContent = turns.toLocaleString();
+      document.getElementById('metric-saved').textContent = formatBytes(saved);
+      document.getElementById('pill-stats').textContent = `${turns} Turns | ~${tokens} Tokens`;
+    }
+
+    function formatBytes(bytes) {
+      if (bytes === 0) return '0 B';
+      const k = 1024;
+      const sizes = ['B', 'KB', 'MB'];
+      const i = Math.floor(Math.log(bytes) / Math.log(k));
+      return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+    }
+
+    function copyOutput() {
+      const out = document.getElementById('transformed-output');
+      if (!out.value) {
+        showToast('No output to copy');
+        return;
+      }
+      navigator.clipboard.writeText(out.value).then(() => {
+        showToast('Copied to clipboard');
+      }).catch(() => {
+        out.select();
+        document.execCommand('copy');
+        showToast('Copied');
+      });
+    }
+
+    function downloadOutput() {
+      const out = document.getElementById('transformed-output').value;
+      if (!out) {
+        showToast('No output to download');
+        return;
+      }
+      const format = document.getElementById('target-format').value;
+      let filename = 'sanitized_context.txt';
+      let mime = 'text/plain';
+      
+      if (format === 'openai-jsonl') {
+        filename = 'dataset_train.jsonl';
+        mime = 'application/jsonl';
+      } else if (format === 'alpaca') {
+        filename = 'alpaca_dataset.json';
+        mime = 'application/json';
+      } else if (format === 'chatml' || format === 'llama3') {
+        filename = 'prompt_template.txt';
+      }
+
+      const blob = new Blob([out], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('File downloaded: ' + filename);
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateUIBadges();
+    });
+  </script>
+</body>
+</html>
