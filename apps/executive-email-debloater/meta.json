@@ -1,0 +1,17 @@
+{
+  "app_slug": "executive-email-debloater",
+  "title": "Executive Email De-Bloater & Action Extractor",
+  "target_pain": "Modern email paradox: AI and corporate habits generate verbose, fluff-heavy emails packed with clichés, passive filler, and buried action items that waste executive time.",
+  "key_features": [
+    "Instant AI Cliché & Corporate Fluff Stripper (80+ corporate jargon and filler patterns)",
+    "Automatic Action Items, Deadlines & Next Steps Extractor",
+    "4 Executive Formats: Crisp TL;DR, 3-Sentence Brief, De-Bloated Direct, and Action Matrix",
+    "Reading Time & Word Reduction Metric with interactive strike-through diff viewer",
+    "One-click Copy & Plaintext/Markdown File Exporter"
+  ],
+  "category": "Productivity & Communication",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

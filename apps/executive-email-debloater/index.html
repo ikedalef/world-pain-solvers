@@ -1,0 +1,695 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Executive Email De-Bloater</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center text-white font-bold shadow-md shadow-indigo-500/20">
+          <i class="fa-solid fa-bolt"></i>
+        </div>
+        <div>
+          <span class="text-lg font-bold tracking-tight text-white">DeBloat<span class="text-indigo-400">Mail</span></span>
+          <span class="hidden sm:inline-block ml-2 text-xs px-2 py-0.5 rounded bg-slate-800 text-slate-400 border border-slate-700">Executive Edition</span>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <div id="creditBadge" class="flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-semibold bg-slate-800 border border-slate-700 text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span>Free Runs: <strong id="creditCountDisplay" class="text-emerald-400">1</strong></span>
+        </div>
+        <button onclick="openPaywallModal()" class="text-xs font-medium px-3 py-1.5 rounded-md bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white shadow-sm transition">
+          Upgrade to Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-6">
+    
+    <!-- Intro Headline -->
+    <div class="text-center max-w-3xl mx-auto space-y-2">
+      <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">
+        Strip AI Bloat. Extract Action Items. <span class="text-indigo-400">Respect Attention.</span>
+      </h1>
+      <p class="text-slate-400 text-sm sm:text-base">
+        Convert sprawling, buzzword-laden corporate emails into punchy, high-impact messages with clear action items and zero fluff.
+      </p>
+    </div>
+
+    <!-- Presets & Format Selector Toolbar -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-wrap items-center justify-between gap-4">
+      <div class="flex flex-wrap items-center gap-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400 mr-1">Load Samples:</span>
+        <button onclick="loadPreset('verbose_ai')" class="text-xs px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          🤖 Verbose AI Pitch
+        </button>
+        <button onclick="loadPreset('rambling_sync')" class="text-xs px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          📅 Rambling Meeting Follow-up
+        </button>
+        <button onclick="loadPreset('apologetic')" class="text-xs px-2.5 py-1.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+          🙇 Passive Apologetic Email
+        </button>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <label for="formatStyle" class="text-xs font-semibold text-slate-400 uppercase tracking-wider">Target Style:</label>
+        <select id="formatStyle" class="bg-slate-800 border border-slate-700 rounded-lg text-xs text-slate-200 px-3 py-1.5 focus:ring-1 focus:ring-indigo-500 outline-none">
+          <option value="crisp_tldr">Executive Brief (TL;DR + Action Items)</option>
+          <option value="three_sentences">Strict 3-Sentence Rule (Context, Decision, Ask)</option>
+          <option value="debloated_body">De-Bloated Full Body (Fluff-free)</option>
+          <option value="actions_only">Action Matrix & Checklists Only</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Dual Workbench -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      
+      <!-- Left Pane: Input -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-lg">
+        <div class="px-4 py-3 border-b border-slate-800 bg-slate-900/50 flex items-center justify-between">
+          <div class="flex items-center space-x-2 text-xs font-semibold text-slate-300">
+            <i class="fa-regular fa-envelope text-indigo-400"></i>
+            <span>Raw Verbose Input</span>
+          </div>
+          <div class="flex items-center space-x-3 text-xs text-slate-500">
+            <span id="inputWordCount">0 words</span>
+            <button onclick="clearInput()" class="text-slate-400 hover:text-rose-400 transition">Clear</button>
+          </div>
+        </div>
+        <div class="p-4 flex-1 flex flex-col">
+          <textarea id="emailInput" class="w-full flex-1 bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-slate-200 text-sm focus:outline-none focus:border-indigo-500 resize-none font-mono min-h-[380px] leading-relaxed" placeholder="Paste the long, verbose corporate or AI-generated email here..."></textarea>
+        </div>
+        <div class="p-4 border-t border-slate-800 bg-slate-900/30 flex items-center justify-between">
+          <div class="text-xs text-slate-400 flex items-center space-x-2">
+            <input type="checkbox" id="stripPleasantries" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0">
+            <label for="stripPleasantries" class="cursor-pointer">Strip opening/closing corporate pleasantries</label>
+          </div>
+          <button id="btnTransform" onclick="processEmail()" class="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-medium text-sm transition shadow-md shadow-indigo-600/20 flex items-center space-x-2">
+            <i class="fa-solid fa-wand-magic-sparkles"></i>
+            <span>De-Bloat & Transform</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Pane: Output -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl flex flex-col overflow-hidden shadow-lg">
+        <div class="px-4 py-3 border-b border-slate-800 bg-slate-900/50 flex items-center justify-between">
+          <div class="flex items-center space-x-2 text-xs font-semibold text-indigo-400">
+            <i class="fa-solid fa-bullseye"></i>
+            <span>Executive Clean Result</span>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button id="tabResult" onclick="switchOutputTab('result')" class="text-xs px-2.5 py-1 rounded bg-indigo-600 text-white font-medium">Clean Draft</button>
+            <button id="tabAudit" onclick="switchOutputTab('audit')" class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400 hover:text-slate-200 font-medium">Pruned Audit Log</button>
+          </div>
+        </div>
+
+        <!-- Metrics Ribbon -->
+        <div id="metricsBar" class="bg-slate-950/40 px-4 py-2 border-b border-slate-800 grid grid-cols-4 gap-2 text-center text-xs">
+          <div>
+            <span class="text-slate-500 block text-[10px] uppercase font-bold">Words Cut</span>
+            <span id="metricCutWords" class="font-mono font-semibold text-emerald-400">0 (0%)</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block text-[10px] uppercase font-bold">Time Saved</span>
+            <span id="metricTimeSaved" class="font-mono font-semibold text-indigo-400">0s</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block text-[10px] uppercase font-bold">Bloat Score</span>
+            <span id="metricBloatScore" class="font-mono font-semibold text-amber-400">Low</span>
+          </div>
+          <div>
+            <span class="text-slate-500 block text-[10px] uppercase font-bold">Actions Found</span>
+            <span id="metricActionsCount" class="font-mono font-semibold text-cyan-400">0</span>
+          </div>
+        </div>
+
+        <!-- Output views -->
+        <div class="p-4 flex-1 flex flex-col overflow-y-auto min-h-[380px]">
+          <!-- View 1: Clean text -->
+          <div id="outputResultView" class="flex-1 flex flex-col">
+            <textarea id="emailOutput" readonly class="w-full flex-1 bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-slate-100 text-sm focus:outline-none resize-none font-mono leading-relaxed" placeholder="Your transformed, de-bloated email will appear here ready to send..."></textarea>
+          </div>
+
+          <!-- View 2: Audit log / diff analysis -->
+          <div id="outputAuditView" class="hidden flex-1 overflow-y-auto space-y-3 bg-slate-950/60 border border-slate-800 rounded-lg p-3 text-xs">
+            <div class="font-semibold text-slate-300 border-b border-slate-800 pb-2 flex items-center justify-between">
+              <span>Detected Fluff & Redundant Phrases Pruned:</span>
+              <span id="auditBadgeCount" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-400 font-mono text-[11px]">0 items</span>
+            </div>
+            <ul id="auditList" class="space-y-1.5 text-slate-400 font-mono">
+              <li class="text-slate-500 italic">Run transformation to inspect stripped cliches and filler patterns.</li>
+            </ul>
+            <div class="pt-2 border-t border-slate-800 font-semibold text-slate-300">
+              <span>Extracted Direct Tasks / Commitments:</span>
+            </div>
+            <ul id="actionsAuditList" class="space-y-1.5 text-slate-300 font-mono">
+              <li class="text-slate-500 italic">No tasks extracted yet.</li>
+            </ul>
+          </div>
+        </div>
+
+        <!-- Output Actions -->
+        <div class="p-4 border-t border-slate-800 bg-slate-900/30 flex items-center justify-between">
+          <button onclick="copyOutput()" id="btnCopy" class="px-4 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 text-xs font-semibold transition flex items-center space-x-2">
+            <i class="fa-regular fa-clone"></i>
+            <span id="copyBtnLabel">Copy to Clipboard</span>
+          </button>
+          <div class="flex items-center space-x-2">
+            <button onclick="downloadTextFile('md')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs transition">
+              <i class="fa-brands fa-markdown mr-1"></i> .md
+            </button>
+            <button onclick="downloadTextFile('txt')" class="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-xs transition">
+              <i class="fa-regular fa-file-lines mr-1"></i> .txt
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Real Utility Highlights -->
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 pt-4">
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-lg p-4">
+        <div class="flex items-center space-x-3 text-indigo-400 mb-2">
+          <i class="fa-solid fa-filter-circle-xmark text-lg"></i>
+          <h3 class="text-sm font-semibold text-slate-200">Cliché Stripper</h3>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Eliminates corporate noise: <em>"I hope this finds you well"</em>, <em>"At the end of the day"</em>, <em>"Needless to say"</em>, and empty passive framing.
+        </p>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-lg p-4">
+        <div class="flex items-center space-x-3 text-indigo-400 mb-2">
+          <i class="fa-solid fa-list-check text-lg"></i>
+          <h3 class="text-sm font-semibold text-slate-200">Action Parser</h3>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Isolates direct calls-to-action, calendar deadlines (e.g. <em>"by Friday at 5pm"</em>), and assignees into structured deliverables.
+        </p>
+      </div>
+      <div class="bg-slate-900/60 border border-slate-800/80 rounded-lg p-4">
+        <div class="flex items-center space-x-3 text-indigo-400 mb-2">
+          <i class="fa-solid fa-shield-halved text-lg"></i>
+          <h3 class="text-sm font-semibold text-slate-200">100% Client-Side Private</h3>
+        </div>
+        <p class="text-xs text-slate-400 leading-relaxed">
+          Zero external API calls. Sensitive business communication and internal client names never leave your local browser memory.
+        </p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative space-y-5 animate-in fade-in zoom-in-95 duration-150">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white transition">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+
+      <div class="text-center space-y-2">
+        <div class="w-12 h-12 rounded-full bg-indigo-500/10 text-indigo-400 flex items-center justify-center mx-auto text-xl">
+          <i class="fa-solid fa-crown"></i>
+        </div>
+        <h2 class="text-xl font-bold text-white">You've Reached Your Free Limit</h2>
+        <p class="text-slate-400 text-xs">
+          Upgrade now to process unlimited emails, unlock automated signature templates, and eliminate corporate bloat forever.
+        </p>
+      </div>
+
+      <!-- Plan Options -->
+      <div class="space-y-3">
+        <a href="" class="block p-4 rounded-xl border-2 border-indigo-500 bg-indigo-950/30 hover:bg-indigo-900/40 transition group relative">
+          <div class="absolute -top-2.5 right-4 bg-indigo-500 text-white text-[10px] uppercase font-extrabold tracking-wider px-2 py-0.5 rounded">
+            Most Popular
+          </div>
+          <div class="flex justify-between items-center">
+            <div>
+              <div class="font-bold text-white text-sm group-hover:text-indigo-300 transition">$5 One-Time Access</div>
+              <div class="text-slate-400 text-xs">Lifetime Access &bull; Early Bird Special</div>
+            </div>
+            <span class="text-indigo-400 font-bold text-base"><i class="fa-solid fa-arrow-right"></i></span>
+          </div>
+        </a>
+
+        <a href="" class="block p-4 rounded-xl border border-slate-800 bg-slate-800/40 hover:bg-slate-800 transition group">
+          <div class="flex justify-between items-center">
+            <div>
+              <div class="font-bold text-slate-200 text-sm group-hover:text-white transition">$9 / Month Pro</div>
+              <div class="text-slate-400 text-xs">Unlimited runs &bull; Priority feature updates</div>
+            </div>
+            <span class="text-slate-400 group-hover:text-white transition text-base"><i class="fa-solid fa-arrow-right"></i></span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Promo code unlock -->
+      <div class="border-t border-slate-800 pt-4">
+        <div class="text-xs text-slate-400 mb-2 text-center">Have a VIP or early-adopter access code?</div>
+        <div class="flex gap-2">
+          <input id="promoInput" type="text" placeholder="Enter code (e.g. PRO5)" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs uppercase tracking-wider text-slate-200 focus:outline-none focus:border-indigo-500" />
+          <button onclick="verifyPromoCode()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-xs font-semibold text-slate-200 rounded-lg transition border border-slate-700">
+            Apply
+          </button>
+        </div>
+        <div id="promoMessage" class="text-[11px] mt-1.5 text-center hidden font-medium"></div>
+      </div>
+
+      <div class="text-center">
+        <button onclick="closePaywallModal()" class="text-xs text-slate-500 hover:text-slate-400 underline">Close and return to editor</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-900 bg-slate-950 py-6 text-center text-xs text-slate-600">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-2">
+      <span>&copy; <span id="year"></span> DeBloatMail. Crafted for concise, high-signal communication.</span>
+      <span class="text-slate-500">Zero tracking &bull; 100% Client-Side Engine</span>
+    </div>
+  </footer>
+
+  <script>
+    // Sample presets
+    const PRESETS = {
+      verbose_ai: `Dear John,\n\nI hope this email finds you well and that you are having a productive week. I am reaching out to you today because I wanted to take a moment to circle back regarding our ongoing synergy discussions around the Q3 analytics initiative. Needless to say, in today's fast-paced environment, it is of paramount importance that we leverage our core competencies.\n\nDue to the fact that we have multiple deliverables in flight, I was hoping to touch base at your earliest convenience to ascertain whether you have had a chance to delve into the proposed timeline. Please don't hesitate to reach out if any questions arise on your end.\n\nAt the end of the day, our primary objective is to finalize the budget sheet by Friday at 3:00 PM EST and have Sarah sign off on the enterprise SLA before next Monday morning. As per my previous email, we also need David to provide the updated API documentation by tomorrow noon.\n\nThank you in advance for your time, patience, and continued collaboration. I look forward to hearing your thoughts.\n\nBest regards,\nAlex Miller`,
+      rambling_sync: `Hi Team,\n\nJust wanted to quickly check in with everyone after yesterday's sprint retrospective. I think we had a really great discussion and lots of interesting points were brought up by everyone across the board.\n\nTo make a long story short, we noticed some friction with deployment pipelines. Going forward, moving forward with the rollout, we need to make sure we don't drop the ball on QA testing. It goes without saying that reliability is key.\n\nHere are some of the things that we really need to get done:\nFirst, please review the PR #409 by Wednesday 5pm. Second, Mark will prepare the staging database migration scripts before Thursday. Finally, everybody should update their Jira tickets by end of day today so that management can review the velocity numbers.\n\nSorry for the long email, let me know if anyone has any questions or concerns!\n\nCheers,\nMarcus`,
+      apologetic: `Dear Ms. Davis,\n\nSorry to bother you, I know you are extremely busy and have a lot on your plate right now. I just wanted to write a very brief note to apologize for following up so soon, but I was wondering if you might have had a brief minute to look over the revised contract agreement we sent over?\n\nIf you could please take a quick look and send over the approved digital signature by this Thursday at 4 PM, that would be greatly appreciated. In order to keep the timeline on track, we also kindly ask that your legal counsel greenlight Section 4.2 before Friday.\n\nAgain, so sorry to take up your valuable time. Please let me know if there is anything at all I can do to assist!\n\nWarmest regards,\nClaire`
+    };
+
+    // Corporate Fluff Patterns (RegEx pairs for detection & substitution)
+    const FLUFF_PATTERNS = [
+      { regex: /\b(I hope this email finds you well( and that you are having a [^.]*)?)\b[.,!]?/gi, label: "'Hope this email finds you well' cliché" },
+      { regex: /\b(hope you('re| are) doing well)\b[.,!]?/gi, label: "'Hope you are doing well' filler" },
+      { regex: /\b(I am (reaching out|writing) to (you today|inform you that|touch base))\b/gi, label: "Meta-announcement filler" },
+      { regex: /\b(at your earliest convenience)\b/gi, label: "Passive vague deadline ('earliest convenience')" },
+      { regex: /\b(please (do not|don't) hesitate to (reach out|contact me))\b[.,!]?/gi, label: "'Do not hesitate to reach out' boilerplate" },
+      { regex: /\b(needless to say,?\s*)/gi, label: "'Needless to say' redundant preamble" },
+      { regex: /\b(it goes without saying that?\s*)/gi, label: "'It goes without saying' bloat" },
+      { regex: /\b(in today's (fast-paced|dynamic|modern) (environment|world|landscape),?\s*)/gi, label: "Generic AI corporate preamble" },
+      { regex: /\b(it is of paramount importance that)\b/gi, replacement: "we must", label: "Over-inflated importance phrasing" },
+      { regex: /\b(due to the fact that)\b/gi, replacement: "because", label: "'Due to the fact that' wordiness" },
+      { regex: /\b(in order to)\b/gi, replacement: "to", label: "'In order to' padding" },
+      { regex: /\b(at the end of the day,?\s*)/gi, label: "'At the end of the day' cliché" },
+      { regex: /\b(circle back (to|regarding|on)?)\b/gi, replacement: "revisit", label: "'Circle back' buzzword" },
+      { regex: /\b(touch base (with|on)?)\b/gi, replacement: "sync", label: "'Touch base' jargon" },
+      { regex: /\b(deep dive (into)?|delve into)\b/gi, replacement: "examine", label: "'Delve / deep dive' AI buzzword" },
+      { regex: /\b(synergy|synergies|core competencies)\b/gi, label: "Corporate buzzword filler" },
+      { regex: /\b(as per my previous email,?\s*)/gi, replacement: "as noted,", label: "Passive-aggressive email trope" },
+      { regex: /\b(just wanted to (check in|follow up|quickly check in))\b/gi, replacement: "Following up", label: "Diminutive 'just wanted to' filler" },
+      { regex: /\b(sorry to bother you,?\s*|sorry for the long email,?\s*)/gi, label: "Unnecessary apologetic filler" },
+      { regex: /\b(I know you are (extremely|very) busy\b[.,!]?)/gi, label: "Busywork appeasement preamble" },
+      { regex: /\b(moving forward,?|going forward,?)\b/gi, label: "'Moving forward' redundant phrase" },
+      { regex: /\b(take a moment to|take a brief minute to)\b/gi, label: "Time-pleading filler" },
+      { regex: /\b(thank you in advance for your (time|patience|continued collaboration)[.,!]?)/gi, label: "Standard closing boilerplate" },
+      { regex: /\b(I look forward to hearing (from you|your thoughts)[.,!]?)/gi, label: "Passive closing placeholder" }
+    ];
+
+    // Action indicator regexes
+    const ACTION_INDICATORS = [
+      /(?:please|kindly)\s+([a-zA-Z0-9\s]{5,70})(?:by|before|on|until)?/i,
+      /(?:need|needs|must|should|to finalize|to provide|to review|will prepare)\s+([a-zA-Z0-9\s]{5,70})/i,
+      /(?:sign off on|sign and send|submit|update|complete|ship)\s+([a-zA-Z0-9\s]{5,70})/i
+    ];
+
+    const DEADLINE_REGEX = /(by\s+(?:monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|today|end of day|eod|noon|\d{1,2}(?::\d{2})?\s*(?:am|pm|est|pst|utc)?)|before\s+[a-zA-Z0-9\s]+)/i;
+
+    // State Management
+    let remainingRuns = 1;
+    let isProUser = false;
+
+    function initApp() {
+      document.getElementById('year').textContent = new Date().getFullYear();
+      
+      // Load storage
+      const storedRuns = localStorage.getItem('app_runs_remaining');
+      const proStatus = localStorage.getItem('app_is_pro');
+
+      if (proStatus === 'true') {
+        isProUser = true;
+        updateBadgePro();
+      } else if (storedRuns !== null) {
+        remainingRuns = parseInt(storedRuns, 10);
+        if (isNaN(remainingRuns)) remainingRuns = 1;
+        updateBadgeDisplay();
+      } else {
+        remainingRuns = 1;
+        localStorage.setItem('app_runs_remaining', '1');
+        updateBadgeDisplay();
+      }
+
+      // Initial counter listener
+      document.getElementById('emailInput').addEventListener('input', updateInputCount);
+      
+      // Default sample load
+      loadPreset('verbose_ai');
+    }
+
+    function updateBadgeDisplay() {
+      const display = document.getElementById('creditCountDisplay');
+      if (display) display.textContent = remainingRuns;
+    }
+
+    function updateBadgePro() {
+      const badge = document.getElementById('creditBadge');
+      if (badge) {
+        badge.className = "flex items-center space-x-2 px-3 py-1 rounded-full text-xs font-semibold bg-indigo-950/60 border border-indigo-500/50 text-indigo-300";
+        badge.innerHTML = `<i class="fa-solid fa-crown text-amber-400 text-[11px]"></i><span>Pro Lifetime Active</span>`;
+      }
+    }
+
+    function updateInputCount() {
+      const val = document.getElementById('emailInput').value.trim();
+      const words = val.length > 0 ? val.split(/\s+/).length : 0;
+      document.getElementById('inputWordCount').textContent = `${words} words`;
+    }
+
+    function loadPreset(key) {
+      if (PRESETS[key]) {
+        document.getElementById('emailInput').value = PRESETS[key];
+        updateInputCount();
+        processEmail();
+      }
+    }
+
+    function clearInput() {
+      document.getElementById('emailInput').value = '';
+      document.getElementById('emailOutput').value = '';
+      updateInputCount();
+      resetMetrics();
+    }
+
+    function resetMetrics() {
+      document.getElementById('metricCutWords').textContent = "0 (0%)";
+      document.getElementById('metricTimeSaved').textContent = "0s";
+      document.getElementById('metricBloatScore').textContent = "Low";
+      document.getElementById('metricActionsCount').textContent = "0";
+      document.getElementById('auditList').innerHTML = '<li class="text-slate-500 italic">Run transformation to inspect stripped cliches and filler patterns.</li>';
+      document.getElementById('actionsAuditList').innerHTML = '<li class="text-slate-500 italic">No tasks extracted yet.</li>';
+      document.getElementById('auditBadgeCount').textContent = '0 items';
+    }
+
+    // Main transformation engine
+    function processEmail() {
+      const rawText = document.getElementById('emailInput').value.trim();
+      if (!rawText) {
+        alert('Please enter or paste an email to debloat.');
+        return;
+      }
+
+      // Credit gate check
+      if (!isProUser) {
+        if (remainingRuns <= 0) {
+          openPaywallModal();
+          return;
+        }
+      }
+
+      // Decrement credit if not pro
+      if (!isProUser) {
+        remainingRuns = Math.max(0, remainingRuns - 1);
+        localStorage.setItem('app_runs_remaining', remainingRuns.toString());
+        updateBadgeDisplay();
+      }
+
+      const stripPleasantries = document.getElementById('stripPleasantries').checked;
+      const formatStyle = document.getElementById('formatStyle').value;
+
+      // Step 1: Detect and log stripped fluff
+      let cleaned = rawText;
+      const detectedFluff = [];
+
+      FLUFF_PATTERNS.forEach(item => {
+        const matches = cleaned.match(item.regex);
+        if (matches && matches.length > 0) {
+          detectedFluff.push({
+            label: item.label,
+            instances: matches.length
+          });
+          cleaned = cleaned.replace(item.regex, item.replacement || '');
+        }
+      });
+
+      // Strip greetings/closers if toggled
+      if (stripPleasantries) {
+        cleaned = cleaned.replace(/^(Dear\s+[^,\n]+|Hi\s+[^,\n]+|Hello\s+[^,\n]+)[,\n]+/i, '');
+        cleaned = cleaned.replace(/(Best regards|Warm regards|Sincerely|Cheers|Warmest regards|Thanks,)[\s\S]*$/i, '');
+      }
+
+      // Step 2: Split sentences and isolate key context vs actions
+      const rawSentences = rawText
+        .replace(/\r/g, '')
+        .split(/\n+|(?<=[.?!])\s+/)
+        .map(s => s.trim())
+        .filter(s => s.length > 5);
+
+      const actionItems = [];
+      const contextPoints = [];
+
+      rawSentences.forEach(sentence => {
+        let isAction = false;
+        for (const pattern of ACTION_INDICATORS) {
+          if (pattern.test(sentence)) {
+            isAction = true;
+            break;
+          }
+        }
+        if (isAction) {
+          // Clean up sentence for action checklist
+          let cleanTask = sentence
+            .replace(/^(first,|second,|finally,|also,|please note that|to make a long story short,?\s*)/i, '')
+            .replace(/^(firstly|secondly|thirdly),?\s*/i, '')
+            .trim();
+          cleanTask = cleanTask.charAt(0).toUpperCase() + cleanTask.slice(1);
+          actionItems.push(cleanTask);
+        } else {
+          // Only keep informative sentences, ignore fluff
+          let hasFluff = FLUFF_PATTERNS.some(f => f.regex.test(sentence));
+          let isPoliteCloser = /(regards|thank you|thanks|cheers|sincerely|questions arise)/i.test(sentence);
+          if (!hasFluff && !isPoliteCloser && sentence.length > 15) {
+            contextPoints.push(sentence);
+          }
+        }
+      });
+
+      // Step 3: Format output based on chosen mode
+      let finalOutput = '';
+
+      if (formatStyle === 'crisp_tldr') {
+        // TL;DR + Action Points format
+        const coreContext = contextPoints.slice(0, 2).join(' ') || 'Key initiative update and immediate milestone requirements:';
+        finalOutput += `TL;DR: ${coreContext}\n\n`;
+        if (actionItems.length > 0) {
+          finalOutput += `Action Items & Deliverables:\n`;
+          actionItems.forEach(item => {
+            finalOutput += `• ${item}\n`;
+          });
+        } else {
+          finalOutput += `Key Notes:\n`;
+          contextPoints.forEach(pt => { finalOutput += `• ${pt}\n`; });
+        }
+      } else if (formatStyle === 'three_sentences') {
+        // Strict 3-Sentence Rule
+        const s1 = contextPoints[0] || 'Following up on our primary milestone objectives.';
+        const s2 = actionItems[0] ? `Priority: ${actionItems[0]}` : (contextPoints[1] || 'Please confirm direction on this.');
+        const s3 = actionItems[1] ? `Next step: ${actionItems[1]}` : 'Please confirm receipt by EOD.';
+        finalOutput = `${s1}\n\n${s2}\n\n${s3}`;
+      } else if (formatStyle === 'debloated_body') {
+        // Cleaned readable body paragraph
+        let bodyLines = cleaned
+          .split(/\n+/)
+          .map(l => l.trim().replace(/\s{2,}/g, ' '))
+          .filter(l => l.length > 0);
+        finalOutput = bodyLines.join('\n\n');
+      } else if (formatStyle === 'actions_only') {
+        // Matrix only
+        finalOutput = `[ACTION CHECKLIST]\n`;
+        if (actionItems.length > 0) {
+          actionItems.forEach((act, idx) => {
+            const deadlineMatch = act.match(DEADLINE_REGEX);
+            const due = deadlineMatch ? ` (Due: ${deadlineMatch[0]})` : '';
+            finalOutput += `[ ] Item ${idx + 1}: ${act}${due}\n`;
+          });
+        } else {
+          finalOutput += `No hard action items explicitly identified in source email.`;
+        }
+      }
+
+      // Set Output
+      document.getElementById('emailOutput').value = finalOutput.trim();
+
+      // Step 4: Calculate Real Metrics
+      const origWords = rawText.split(/\s+/).filter(Boolean).length;
+      const finalWords = finalOutput.trim().split(/\s+/).filter(Boolean).length;
+      const wordsSaved = Math.max(0, origWords - finalWords);
+      const pctReduced = origWords > 0 ? Math.round((wordsSaved / origWords) * 100) : 0;
+      // Approx reading speed: 200 words per minute -> 3.3 words per second
+      const secondsSaved = Math.round(wordsSaved / 3.3);
+
+      document.getElementById('metricCutWords').textContent = `-${wordsSaved} (${pctReduced}%)`;
+      document.getElementById('metricTimeSaved').textContent = `${secondsSaved}s`;
+
+      // Bloat score indicator
+      let bloatScore = 'Low';
+      let bloatColor = 'text-emerald-400';
+      if (pctReduced > 50 || detectedFluff.length >= 4) {
+        bloatScore = 'Severe';
+        bloatColor = 'text-rose-400';
+      } else if (pctReduced > 25 || detectedFluff.length >= 2) {
+        bloatScore = 'Moderate';
+        bloatColor = 'text-amber-400';
+      }
+      const scoreEl = document.getElementById('metricBloatScore');
+      scoreEl.textContent = bloatScore;
+      scoreEl.className = `font-mono font-semibold ${bloatColor}`;
+
+      document.getElementById('metricActionsCount').textContent = actionItems.length.toString();
+
+      // Populate Audit Log
+      renderAuditLog(detectedFluff, actionItems);
+    }
+
+    function renderAuditLog(fluffList, actionList) {
+      const auditListEl = document.getElementById('auditList');
+      const actionsListEl = document.getElementById('actionsAuditList');
+      const badgeCountEl = document.getElementById('auditBadgeCount');
+
+      let totalFluffCount = fluffList.reduce((acc, curr) => acc + curr.instances, 0);
+      badgeCountEl.textContent = `${totalFluffCount} instances removed`;
+
+      if (fluffList.length === 0) {
+        auditListEl.innerHTML = '<li class="text-emerald-400"><i class="fa-solid fa-check mr-1"></i> No major AI fluff patterns detected. Clean drafting!</li>';
+      } else {
+        auditListEl.innerHTML = fluffList.map(item => `
+          <li class="flex items-center justify-between text-slate-300 bg-slate-900/80 px-2.5 py-1 rounded border border-slate-800">
+            <span class="text-rose-300"><i class="fa-solid fa-trash-can text-rose-500 mr-2"></i>${item.label}</span>
+            <span class="text-slate-500 text-[10px] font-mono">${item.instances}x</span>
+          </li>
+        `).join('');
+      }
+
+      if (actionList.length === 0) {
+        actionsListEl.innerHTML = '<li class="text-slate-500 italic">No explicit imperative action verbs detected.</li>';
+      } else {
+        actionsListEl.innerHTML = actionList.map(act => `
+          <li class="flex items-start text-slate-200 bg-slate-900/80 px-2.5 py-1.5 rounded border border-slate-800">
+            <i class="fa-solid fa-square-check text-cyan-400 mt-0.5 mr-2"></i>
+            <span>${act}</span>
+          </li>
+        `).join('');
+      }
+    }
+
+    function switchOutputTab(tab) {
+      const resView = document.getElementById('outputResultView');
+      const auditView = document.getElementById('outputAuditView');
+      const tabRes = document.getElementById('tabResult');
+      const tabAud = document.getElementById('tabAudit');
+
+      if (tab === 'result') {
+        resView.classList.remove('hidden');
+        auditView.classList.add('hidden');
+        tabRes.className = "text-xs px-2.5 py-1 rounded bg-indigo-600 text-white font-medium";
+        tabAud.className = "text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400 hover:text-slate-200 font-medium";
+      } else {
+        resView.classList.add('hidden');
+        auditView.classList.remove('hidden');
+        tabAud.className = "text-xs px-2.5 py-1 rounded bg-indigo-600 text-white font-medium";
+        tabRes.className = "text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400 hover:text-slate-200 font-medium";
+      }
+    }
+
+    function copyOutput() {
+      const text = document.getElementById('emailOutput').value;
+      if (!text) return;
+
+      navigator.clipboard.writeText(text).then(() => {
+        const label = document.getElementById('copyBtnLabel');
+        const oldText = label.textContent;
+        label.textContent = 'Copied to Clipboard!';
+        setTimeout(() => { label.textContent = oldText; }, 2000);
+      }).catch(() => {
+        // Fallback
+        const ta = document.getElementById('emailOutput');
+        ta.select();
+        document.execCommand('copy');
+      });
+    }
+
+    function downloadTextFile(ext) {
+      const content = document.getElementById('emailOutput').value;
+      if (!content) {
+        alert('No output to download. Process an email first.');
+        return;
+      }
+      const filename = `executive-clean-email.${ext}`;
+      const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Paywall Modal Handlers
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+      const promoMsg = document.getElementById('promoMessage');
+      promoMsg.classList.add('hidden');
+    }
+
+    function verifyPromoCode() {
+      const code = document.getElementById('promoInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMessage');
+      msg.classList.remove('hidden');
+
+      if (code === 'PRO5' || code === 'PRO20') {
+        isProUser = true;
+        localStorage.setItem('app_is_pro', 'true');
+        updateBadgePro();
+        msg.className = "text-[11px] mt-1.5 text-center text-emerald-400 font-medium";
+        msg.textContent = 'Success! Unlimited Pro Lifetime Access granted.';
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        msg.className = "text-[11px] mt-1.5 text-center text-rose-400 font-medium";
+        msg.textContent = 'Invalid promo code. Please check your purchase receipt.';
+      }
+    }
+
+    // Initialize on page load
+    window.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>
