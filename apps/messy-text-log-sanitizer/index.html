@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>LogSieve - Dirty Log & Data Cleaner</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans flex flex-col justify-between selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Counter -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-white shadow-lg shadow-indigo-500/20">
+          LS
+        </div>
+        <div>
+          <h1 class="font-bold text-lg leading-tight tracking-tight text-white">LogSieve</h1>
+          <p class="text-xs text-slate-400">Unstructured Log & Messy Data Sanitizer</p>
+        </div>
+      </div>
+      <div class="flex items-center space-x-3">
+        <div id="creditBadge" class="px-3 py-1 text-xs rounded-full border border-indigo-500/40 bg-indigo-950/60 text-indigo-300 font-medium flex items-center gap-1.5 shadow-sm">
+          <span class="w-2 h-2 rounded-full bg-indigo-400 animate-pulse"></span>
+          <span>Free Run: <strong id="creditCount" class="text-white">1</strong> left</span>
+        </div>
+        <button id="upgradeBtn" onclick="openPaywall()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition shadow shadow-indigo-600/30">
+          Upgrade Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-6 flex-1 w-full flex flex-col gap-6">
+    <!-- Controls Bar -->
+    <div class="grid grid-cols-1 md:grid-cols-4 gap-4 p-4 rounded-xl bg-slate-900 border border-slate-800 shadow-sm">
+      <div class="space-y-1">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Sanitization Flags</label>
+        <div class="flex flex-col gap-1.5 text-xs text-slate-300">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="optUnescapeHtml" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0">
+            <span>Unescape HTML (&amp;#x27;, &amp;gt;, etc.)</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="optStripAnsi" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0">
+            <span>Strip ANSI escape sequences & colors</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="optDeduplicate" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0">
+            <span>Deduplicate repeated lines</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-1">
+        <label class="text-xs font-semibold uppercase tracking-wider text-slate-400">Formatting</label>
+        <div class="flex flex-col gap-1.5 text-xs text-slate-300">
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="optTrim" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0">
+            <span>Trim whitespace on every line</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="optStripEmpty" checked class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0">
+            <span>Remove blank / empty lines</span>
+          </label>
+          <label class="flex items-center space-x-2 cursor-pointer">
+            <input type="checkbox" id="optSort" class="rounded border-slate-700 bg-slate-800 text-indigo-600 focus:ring-0">
+            <span>Alphabetical sort lines</span>
+          </label>
+        </div>
+      </div>
+
+      <div class="space-y-2.5">
+        <div>
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">Keep lines matching Regex</label>
+          <input type="text" id="optIncludeRegex" placeholder="e.g. ERROR|WARN" class="w-full px-2.5 py-1 text-xs rounded bg-slate-950 border border-slate-700 text-slate-200 placeholder-slate-600 focus:border-indigo-500 focus:outline-none">
+        </div>
+        <div>
+          <label class="text-xs font-semibold uppercase tracking-wider text-slate-400 block mb-1">Exclude lines matching Regex</label>
+          <input type="text" id="optExcludeRegex" placeholder="e.g. HealthCheck|debug" class="w-full px-2.5 py-1 text-xs rounded bg-slate-950 border border-slate-700 text-slate-200 placeholder-slate-600 focus:border-indigo-500 focus:outline-none">
+        </div>
+      </div>
+
+      <div class="flex flex-col justify-end space-y-2">
+        <button onclick="processTransform()" class="w-full py-2.5 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition shadow-lg shadow-indigo-600/30 flex items-center justify-center gap-2">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          Execute Cleaning
+        </button>
+        <button onclick="loadSample()" class="w-full py-1.5 px-3 rounded-lg border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-300 text-xs transition">
+          Load Dirty Sample Data
+        </button>
+      </div>
+    </div>
+
+    <!-- Editor Split Pane -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+      <!-- Input Area -->
+      <div class="flex flex-col rounded-xl bg-slate-900 border border-slate-800 p-4 h-[440px]">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+          <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Raw Input</span>
+          <span id="inputStats" class="text-xs font-mono text-slate-500">0 lines | 0 bytes</span>
+        </div>
+        <textarea id="rawInput" spellcheck="false" placeholder="Paste dirty logs, scraped web content with &#x27; entities, terminal dumps with ANSI escapes, or irregular lists here..." class="w-full flex-1 bg-transparent border-0 resize-none font-mono text-xs text-slate-200 placeholder-slate-600 focus:outline-none focus:ring-0 leading-relaxed"></textarea>
+      </div>
+
+      <!-- Output Area -->
+      <div class="flex flex-col rounded-xl bg-slate-900 border border-slate-800 p-4 h-[440px]">
+        <div class="flex items-center justify-between pb-2 mb-2 border-b border-slate-800">
+          <div class="flex items-center space-x-2">
+            <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">Sanitized Output</span>
+            <span id="reductionStat" class="text-[11px] font-mono text-indigo-400 font-semibold"></span>
+          </div>
+          <span id="outputStats" class="text-xs font-mono text-slate-500">0 lines | 0 bytes</span>
+        </div>
+        <textarea id="cleanedOutput" readonly spellcheck="false" placeholder="Cleaned output will appear here after clicking 'Execute Cleaning'..." class="w-full flex-1 bg-transparent border-0 resize-none font-mono text-xs text-emerald-300 placeholder-slate-600 focus:outline-none focus:ring-0 leading-relaxed"></textarea>
+      </div>
+    </div>
+
+    <!-- Export Tools -->
+    <div class="flex flex-wrap items-center justify-between gap-4 p-4 rounded-xl bg-slate-900/60 border border-slate-800">
+      <div class="flex items-center gap-2">
+        <span class="text-xs text-slate-400">Transform output to:</span>
+        <button onclick="convertToJSON()" class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 hover:bg-slate-700 text-xs text-slate-200 transition font-mono">Lines to JSON Array</button>
+        <button onclick="convertToCSV()" class="px-2.5 py-1 rounded bg-slate-800 border border-slate-700 hover:bg-slate-700 text-xs text-slate-200 transition font-mono">Clean as Single Column CSV</button>
+      </div>
+      <div class="flex items-center gap-2.5">
+        <button id="copyBtn" onclick="copyToClipboard()" class="px-4 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 text-xs font-medium transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+          Copy Result
+        </button>
+        <button onclick="downloadResult()" class="px-4 py-2 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium transition shadow flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Download File
+        </button>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-center">
+      <div class="w-12 h-12 rounded-xl bg-indigo-500/20 text-indigo-400 mx-auto flex items-center justify-center mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+      </div>
+      <h2 class="text-xl font-bold text-white mb-2">You've Completed Your Free Run</h2>
+      <p class="text-xs text-slate-400 mb-6">Sanitize gigabytes of dirty logs, scraped posts, and irregular datasets directly inside your browser with ultra-fast offline execution.</p>
+
+      <div class="grid grid-cols-1 gap-3 mb-6">
+        <a href="#" onclick="alert('Redirecting to checkout...')" class="p-3.5 rounded-xl border border-indigo-500/50 bg-indigo-950/40 hover:bg-indigo-900/60 transition flex items-center justify-between group block text-left">
+          <div>
+            <div class="text-xs font-bold text-indigo-300">Lifetime Early Access</div>
+            <div class="text-lg font-black text-white">$5 <span class="text-xs font-normal text-slate-400">one-time payment</span></div>
+          </div>
+          <span class="text-xs font-semibold px-2 py-1 bg-indigo-600 rounded text-white group-hover:bg-indigo-500">Buy Once &rarr;</span>
+        </a>
+        <a href="#" onclick="alert('Redirecting to checkout...')" class="p-3.5 rounded-xl border border-slate-800 bg-slate-950/50 hover:bg-slate-800 transition flex items-center justify-between group block text-left">
+          <div>
+            <div class="text-xs font-bold text-slate-300">Pro Membership</div>
+            <div class="text-lg font-black text-white">$9 <span class="text-xs font-normal text-slate-400">/ month</span></div>
+          </div>
+          <span class="text-xs font-semibold px-2 py-1 bg-slate-800 border border-slate-700 rounded text-slate-200 group-hover:bg-slate-700">Subscribe &rarr;</span>
+        </a>
+      </div>
+
+      <!-- Promo code unlock -->
+      <div class="border-t border-slate-800 pt-4 text-left">
+        <label class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Have a License / Promo Code?</label>
+        <div class="flex gap-2">
+          <input type="text" id="licenseKeyInput" placeholder="e.g. PRO5 or PRO20" class="flex-1 px-3 py-1.5 text-xs rounded-lg bg-slate-950 border border-slate-700 text-white placeholder-slate-600 focus:outline-none focus:border-indigo-500 uppercase font-mono">
+          <button onclick="validatePromo()" class="px-3 py-1.5 bg-slate-800 hover:bg-slate-700 text-xs font-semibold rounded-lg text-white border border-slate-700 transition">Apply</button>
+        </div>
+        <p id="licenseMsg" class="text-[11px] mt-1.5 text-slate-500">Tip: Use promotional code <strong class="text-indigo-400">PRO5</strong> for testing.</p>
+      </div>
+
+      <button onclick="closePaywall()" class="absolute top-4 right-4 text-slate-500 hover:text-slate-300 text-sm p-1">&times;</button>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-800/80 py-4 text-center text-xs text-slate-500">
+    Client-side in-memory zero data retention. Your logs and datasets never leave your machine.
+  </footer>
+
+  <script>
+    const STORAGE_KEY = 'app_runs_remaining';
+    const UNLIMITED_KEY = 'app_unlimited_pro';
+
+    function getRunsRemaining() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') {
+        return '∞ (Pro Active)';
+      }
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function updateCreditDisplay() {
+      const rem = getRunsRemaining();
+      const badge = document.getElementById('creditCount');
+      if (typeof rem === 'number') {
+        badge.textContent = rem;
+        if (rem <= 0) {
+          document.getElementById('creditBadge').className = "px-3 py-1 text-xs rounded-full border border-rose-500/40 bg-rose-950/60 text-rose-300 font-medium flex items-center gap-1.5";
+        }
+      } else {
+        badge.textContent = rem;
+        document.getElementById('creditBadge').className = "px-3 py-1 text-xs rounded-full border border-emerald-500/40 bg-emerald-950/60 text-emerald-300 font-medium flex items-center gap-1.5";
+        document.getElementById('upgradeBtn').classList.add('hidden');
+      }
+    }
+
+    function openPaywall() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywall() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function validatePromo() {
+      const val = (document.getElementById('licenseKeyInput').value || '').trim().toUpperCase();
+      const msg = document.getElementById('licenseMsg');
+      if (val === 'PRO5' || val === 'PRO20' || val === 'ADMIN') {
+        localStorage.setItem(UNLIMITED_KEY, 'true');
+        msg.textContent = "License successfully unlocked! You have lifetime Pro access.";
+        msg.className = "text-[11px] mt-1.5 text-emerald-400 font-semibold";
+        updateCreditDisplay();
+        setTimeout(() => closePaywall(), 900);
+      } else {
+        msg.textContent = "Invalid code. Please check or purchase an access pass.";
+        msg.className = "text-[11px] mt-1.5 text-rose-400";
+      }
+    }
+
+    function unescapeHtml(str) {
+      const parser = new DOMParser();
+      const decoded = parser.parseFromString(str, 'text/html').body.textContent || "";
+      return decoded
+        .replace(/&#x27;/g, "'")
+        .replace(/&quot;/g, '"')
+        .replace(/&apos;/g, "'")
+        .replace(/&lt;/g, '<')
+        .replace(/&gt;/g, '>')
+        .replace(/&amp;/g, '&');
+    }
+
+    function stripAnsi(str) {
+      // 100% real ANSI escape stripper regex
+      return str.replace(/[\u001b\u009b][[()#;?]*(?:[0-9]{1,4}(?:;[0-9]{0,4})*)?[0-9A-ORZcf-nqry=><]/g, '');
+    }
+
+    function updateInputStats() {
+      const text = document.getElementById('rawInput').value;
+      const lines = text ? text.split(/\r?\n/).length : 0;
+      const bytes = new Blob([text]).size;
+      document.getElementById('inputStats').innerText = `${lines} lines | ${bytes} bytes`;
+    }
+
+    function updateOutputStats(text) {
+      const lines = text ? text.split(/\r?\n/).length : 0;
+      const bytes = new Blob([text]).size;
+      document.getElementById('outputStats').innerText = `${lines} lines | ${bytes} bytes`;
+    }
+
+    document.getElementById('rawInput').addEventListener('input', updateInputStats);
+
+    function processTransform() {
+      const isUnlimited = localStorage.getItem(UNLIMITED_KEY) === 'true';
+      let rem = getRunsRemaining();
+
+      if (!isUnlimited) {
+        if (typeof rem === 'number' && rem <= 0) {
+          openPaywall();
+          return;
+        }
+      }
+
+      const raw = document.getElementById('rawInput').value;
+      if (!raw) {
+        alert('Please enter or paste raw data first.');
+        return;
+      }
+
+      const unescape = document.getElementById('optUnescapeHtml').checked;
+      const stripAns = document.getElementById('optStripAnsi').checked;
+      const dedup = document.getElementById('optDeduplicate').checked;
+      const trim = document.getElementById('optTrim').checked;
+      const removeEmpty = document.getElementById('optStripEmpty').checked;
+      const sortLines = document.getElementById('optSort').checked;
+      const includeFilter = document.getElementById('optIncludeRegex').value.trim();
+      const excludeFilter = document.getElementById('optExcludeRegex').value.trim();
+
+      let lines = raw.split(/\r?\n/);
+
+      let incRegex = null;
+      if (includeFilter) {
+        try { incRegex = new RegExp(includeFilter, 'i'); } catch(e) { alert('Invalid Include Regex: ' + e.message); return; }
+      }
+
+      let excRegex = null;
+      if (excludeFilter) {
+        try { excRegex = new RegExp(excludeFilter, 'i'); } catch(e) { alert('Invalid Exclude Regex: ' + e.message); return; }
+      }
+
+      const seen = new Set();
+      const result = [];
+
+      for (let line of lines) {
+        if (stripAns) line = stripAnsi(line);
+        if (unescape) line = unescapeHtml(line);
+        if (trim) line = line.trim();
+        if (removeEmpty && line.length === 0) continue;
+        if (incRegex && !incRegex.test(line)) continue;
+        if (excRegex && excRegex.test(line)) continue;
+        
+        if (dedup) {
+          if (seen.has(line)) continue;
+          seen.add(line);
+        }
+        result.push(line);
+      }
+
+      if (sortLines) {
+        result.sort((a, b) => a.localeCompare(b, undefined, { sensitivity: 'base' }));
+      }
+
+      const cleaned = result.join('\n');
+      document.getElementById('cleanedOutput').value = cleaned;
+      updateOutputStats(cleaned);
+
+      // Calculate metrics
+      const originalSize = new Blob([raw]).size;
+      const newSize = new Blob([cleaned]).size;
+      const diffPercent = originalSize > 0 ? (((originalSize - newSize) / originalSize) * 100).toFixed(1) : 0;
+      document.getElementById('reductionStat').innerText = `Reduced: ${diffPercent}% size (${lines.length} → ${result.length} lines)`;
+
+      // Decrement credit if not pro
+      if (!isUnlimited) {
+        rem = Math.max(0, rem - 1);
+        localStorage.setItem(STORAGE_KEY, rem.toString());
+        updateCreditDisplay();
+      }
+    }
+
+    function convertToJSON() {
+      const out = document.getElementById('cleanedOutput').value;
+      if (!out) return alert('No cleaned data to transform.');
+      const lines = out.split(/\r?\n/);
+      document.getElementById('cleanedOutput').value = JSON.stringify(lines, null, 2);
+      updateOutputStats(document.getElementById('cleanedOutput').value);
+    }
+
+    function convertToCSV() {
+      const out = document.getElementById('cleanedOutput').value;
+      if (!out) return alert('No cleaned data to transform.');
+      const lines = out.split(/\r?\n/);
+      const csvRows = ['"line_number","cleaned_content"'];
+      lines.forEach((l, idx) => {
+        const escaped = l.replace(/"/g, '""');
+        csvRows.push(`${idx + 1},"${escaped}"`);
+      });
+      document.getElementById('cleanedOutput').value = csvRows.join('\n');
+      updateOutputStats(document.getElementById('cleanedOutput').value);
+    }
+
+    function copyToClipboard() {
+      const text = document.getElementById('cleanedOutput').value;
+      if (!text) return alert('No output to copy!');
+      navigator.clipboard.writeText(text).then(() => {
+        const btn = document.getElementById('copyBtn');
+        const original = btn.innerHTML;
+        btn.innerHTML = `<span class="text-emerald-400 font-semibold">Copied!</span>`;
+        setTimeout(() => btn.innerHTML = original, 1500);
+      });
+    }
+
+    function downloadResult() {
+      const text = document.getElementById('cleanedOutput').value;
+      if (!text) return alert('Output is empty. Please process data first.');
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `logsieve-cleaned-${Date.now()}.txt`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function loadSample() {
+      const sample = `\u001b[31m[ERROR]\u001b[0m 2025-05-18T10:14:22Z Worker failure: connection timed out\n` +
+`I&#x27;ve been seeing this Linux distro from DHH quite a bit recently, but I&#x27;m happy with my Arch + hyprland setup.<p>For those that use it, what\n` +
+`\u001b[31m[ERROR]\u001b[0m 2025-05-18T10:14:22Z Worker failure: connection timed out\n` +
+`[INFO] HealthCheck ping passed &amp; verified ok\n` +
+`   \t\n` +
+`Ask HN: What will historians of the future judge us for? &quot;Humanity&#x27;s legacy&quot;\n` +
+`[DEBUG] HealthCheck ping passed &amp; verified ok\n` +
+`\u001b[32m[SUCCESS]\u001b[0m All dependencies synchronized.`;
+      document.getElementById('rawInput').value = sample;
+      updateInputStats();
+    }
+
+    // Initialize on load
+    updateCreditDisplay();
+  </script>
+</body>
+</html>

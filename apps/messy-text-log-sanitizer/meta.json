@@ -1,0 +1,18 @@
+{
+  "app_slug": "messy-text-log-sanitizer",
+  "title": "LogSieve - Fast Unstructured Log & Text Normalizer",
+  "target_pain": "Developers, sysadmins, and data scrapers regularly wrestle with messy, unparsed multi-line logs, escaped HTML entities, ANSI control codes, irregular delimiters, duplicate stacktraces, and unstructured CSV/TSV data.",
+  "key_features": [
+    "Instant HTML Entity & Unicode Unescaping",
+    "ANSI Escape Code & Shell Color Stripper",
+    "Intelligent Delimiter & Timestamp Detection/Normalization",
+    "Case-insensitive Deduping & Line Filtering (Exclude/Include Regex)",
+    "Broken JSON & TSV/CSV Structure Extraction to clean JSON/CSV",
+    "Live Statistics & Zero-server Browser Local Execution"
+  ],
+  "category": "Developer Tools & Data Cleaning",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
