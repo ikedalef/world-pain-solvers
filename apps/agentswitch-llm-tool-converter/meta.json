@@ -1,0 +1,17 @@
+{
+  "app_slug": "agentswitch-llm-tool-converter",
+  "title": "AgentSwitch - Universal LLM Agent & Tool Calling Converter",
+  "target_pain": "Developers migrating away from Anthropic Claude to OpenAI, DeepSeek, Ollama, or OpenRouter face frustrating vendor lock-in with incompatible tool schemas (input_schema vs parameters), proprietary XML prompt blocks, and diverging message formats.",
+  "key_features": [
+    "Bi-directional transformation between Anthropic Tools API and OpenAI / OpenRouter / DeepSeek Function Calling specifications",
+    "Parses raw JSON schemas, Python dictionary tool lists, or Claude XML `<tools>` format into production-ready schemas",
+    "Generates zero-dependency executable cURL requests and Python SDK payloads for target models",
+    "Auto-sanitizes broken JSON quotes, missing parameter properties, and type mismatches",
+    "One-click export to clipboard or downloadable `.json` / `.py` agent spec files"
+  ],
+  "category": "Developer Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

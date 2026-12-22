@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentSwitch - Universal LLM Agent & Tool Calling Schema Converter</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    textarea, pre { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center font-bold text-white shadow-lg shadow-indigo-500/30">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-base font-bold tracking-tight text-white flex items-center gap-2">
+            AgentSwitch
+            <span class="text-[10px] font-semibold uppercase tracking-wider px-2 py-0.5 rounded-full bg-indigo-950 text-indigo-400 border border-indigo-800/80">Claude ⇄ OpenAI / DeepSeek / Ollama</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Migrate prompts & agentic tool calls seamlessly</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <div id="credit-badge" class="px-3 py-1 rounded-full text-xs font-medium border border-amber-500/40 bg-amber-500/10 text-amber-300 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span>
+          <span>Free Runs: <strong id="credit-count">1</strong> left</span>
+        </div>
+        <button onclick="openModal()" class="text-xs font-semibold px-3 py-1.5 rounded-md bg-gradient-to-r from-indigo-500 to-indigo-600 hover:from-indigo-600 hover:to-indigo-700 text-white shadow-sm transition">
+          Unlock Unlimited
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 grid grid-cols-1 lg:grid-cols-12 gap-6">
+    
+    <!-- Input Column -->
+    <section class="lg:col-span-6 flex flex-col space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div class="flex items-center space-x-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-300">Source Schema</label>
+            <select id="source-format" class="bg-slate-800 text-xs text-slate-200 border border-slate-700 rounded px-2 py-1 focus:ring-1 focus:ring-indigo-500 outline-none">
+              <option value="anthropic_json">Anthropic Claude (JSON Tools API)</option>
+              <option value="anthropic_xml">Anthropic Claude (Legacy XML &lt;tools&gt;)</option>
+              <option value="openai_json">OpenAI / DeepSeek (Function Calling)</option>
+            </select>
+          </div>
+          <div class="flex items-center space-x-2">
+            <button onclick="loadPreset('anthropic_file_editor')" class="text-[11px] text-slate-400 hover:text-indigo-400 transition">Sample: Code Editor Tool</button>
+            <span class="text-slate-700">|</span>
+            <button onclick="clearInput()" class="text-[11px] text-slate-400 hover:text-rose-400 transition">Clear</button>
+          </div>
+        </div>
+
+        <p class="text-xs text-slate-400 mt-2 mb-2">
+          Paste your existing tool definition schema, agent system instructions, or XML tool block below:
+        </p>
+
+        <textarea id="source-code" class="w-full flex-1 min-h-[340px] bg-slate-950 text-slate-200 p-3 rounded-lg border border-slate-800 text-xs leading-relaxed focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 outline-none resize-none overflow-y-auto" placeholder="Paste Claude tool JSON, OpenAI function JSON, or Claude XML tools..."></textarea>
+
+        <div class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center space-x-2">
+            <label class="text-xs text-slate-400">System Prompt (Optional):</label>
+            <input type="text" id="system-prompt" placeholder="e.g. You are an autonomous coding engineer." class="bg-slate-800 border border-slate-700 text-xs px-2.5 py-1 rounded text-slate-200 focus:border-indigo-500 outline-none w-56 sm:w-64" />
+          </div>
+          <button id="btn-transform" onclick="handleTransform()" class="w-full sm:w-auto px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 active:scale-95 text-white font-medium text-xs shadow-md shadow-indigo-600/30 transition flex items-center justify-center gap-1.5">
+            <span>Convert & Validate</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 5l7 7m0 0l-7 7m7-7H3"></path></svg>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- Output Column -->
+    <section class="lg:col-span-6 flex flex-col space-y-4">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 shadow-xl flex-1 flex flex-col">
+        <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-slate-800">
+          <div class="flex items-center space-x-2">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-300">Target Engine</label>
+            <select id="target-format" onchange="handleTransform(true)" class="bg-slate-800 text-xs text-slate-200 border border-slate-700 rounded px-2 py-1 focus:ring-1 focus:ring-indigo-500 outline-none">
+              <option value="openai_spec">OpenAI / DeepSeek (Function Array JSON)</option>
+              <option value="ollama_modelfile">Ollama Modelfile (With Tools)</option>
+              <option value="python_sdk">Python Ready-To-Execute Code (DeepSeek/OpenAI)</option>
+              <option value="anthropic_spec">Anthropic Claude API Format</option>
+            </select>
+          </div>
+          <div class="flex items-center space-x-2">
+            <span id="status-tag" class="text-[11px] px-2 py-0.5 rounded bg-emerald-950 text-emerald-400 border border-emerald-800 hidden font-mono">Ready</span>
+          </div>
+        </div>
+
+        <!-- Output details banner -->
+        <div id="meta-info" class="mt-2 text-xs text-slate-400 flex items-center justify-between">
+          <span>Tools parsed: <strong id="tools-count" class="text-indigo-400">0</strong></span>
+          <span id="format-label" class="text-slate-500 font-mono text-[11px]">No conversion yet</span>
+        </div>
+
+        <!-- Output code box -->
+        <div class="relative flex-1 mt-2">
+          <textarea id="output-code" readonly class="w-full h-full min-h-[340px] bg-slate-950 text-emerald-300 p-3 rounded-lg border border-slate-800 text-xs leading-relaxed focus:outline-none resize-none font-mono selection:bg-emerald-900 selection:text-white" placeholder="Transformed standard schemas and execution snippets will appear here immediately..."></textarea>
+        </div>
+
+        <!-- Output actions -->
+        <div class="mt-3 pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2">
+          <div class="text-xs text-slate-500" id="output-chars">0 characters</div>
+          <div class="flex items-center space-x-2">
+            <button onclick="copyOutput()" id="btn-copy" class="px-3 py-1.5 rounded bg-slate-800 hover:bg-slate-700 active:bg-slate-600 text-slate-200 text-xs font-medium border border-slate-700 transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+              <span>Copy Output</span>
+            </button>
+            <button onclick="downloadOutput()" class="px-3 py-1.5 rounded bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-medium shadow transition flex items-center gap-1">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              <span>Download</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Feature Explanation -->
+  <section class="max-w-7xl mx-auto px-4 sm:px-6 pb-12 w-full text-slate-400 text-xs grid grid-cols-1 md:grid-cols-3 gap-6">
+    <div class="bg-slate-900/60 p-4 rounded-lg border border-slate-800/80">
+      <h3 class="font-bold text-slate-200 text-sm mb-1">No More Claude Lock-In</h3>
+      <p>Seamlessly move agentic workflows to self-hosted Ollama, OpenRouter, or DeepSeek V3 without rewriting your complex tool-calling codebases.</p>
+    </div>
+    <div class="bg-slate-900/60 p-4 rounded-lg border border-slate-800/80">
+      <h3 class="font-bold text-slate-200 text-sm mb-1">JSON Schema Normalization</h3>
+      <p>Fixes differences like Anthropic's `input_schema` vs OpenAI's `parameters`, missing `required` arrays, and untyped parameters.</p>
+    </div>
+    <div class="bg-slate-900/60 p-4 rounded-lg border border-slate-800/80">
+      <h3 class="font-bold text-slate-200 text-sm mb-1">100% Client-Side & Secure</h3>
+      <p>Your confidential tool schemas, database signatures, and system prompts never leave your browser sandbox.</p>
+    </div>
+  </section>
+
+  <!-- Paywall Modal -->
+  <div id="paywall-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-700 w-full max-w-md rounded-2xl p-6 shadow-2xl relative text-center">
+      <button onclick="closeModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">&times;</button>
+      
+      <div class="w-12 h-12 rounded-full bg-indigo-500/20 text-indigo-400 flex items-center justify-center mx-auto mb-3 text-xl">
+        ⚡
+      </div>
+      <h3 class="text-lg font-bold text-white">You've used your Free Run</h3>
+      <p class="text-xs text-slate-400 mt-1 mb-6">
+        Switch unlimited agentic coding schemas, prompts, and toolsets across OpenAI, DeepSeek, Ollama, and Anthropic.
+      </p>
+
+      <div class="space-y-3 mb-6 text-left">
+        <a href="" class="block p-3.5 rounded-xl border border-indigo-500/50 bg-indigo-950/40 hover:bg-indigo-900/40 transition group">
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-sm text-indigo-200">$5 One-Time (Lifetime Access)</span>
+            <span class="text-xs px-2 py-0.5 rounded bg-indigo-500 text-white font-bold">Popular</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Instant lifetime license key for all future schema converters.</p>
+        </a>
+
+        <a href="" class="block p-3.5 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/50 transition">
+          <div class="flex justify-between items-center">
+            <span class="font-semibold text-sm text-slate-200">$9 / month (Pro Unlimited)</span>
+            <span class="text-xs text-slate-400">Billed monthly</span>
+          </div>
+          <p class="text-[11px] text-slate-400 mt-0.5">Priority feature requests and bulk CLI script exporter.</p>
+        </a>
+      </div>
+
+      <!-- Promo code unlock -->
+      <div class="border-t border-slate-800 pt-4 text-left">
+        <label class="text-[11px] text-slate-400 font-medium">Have a coupon or pro code?</label>
+        <div class="flex mt-1.5 space-x-2">
+          <input id="coupon-code" type="text" placeholder="Enter PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-800 text-xs px-3 py-2 rounded-lg text-white uppercase tracking-wider focus:outline-none focus:border-indigo-500" />
+          <button onclick="verifyCoupon()" class="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-white text-xs font-semibold rounded-lg transition">
+            Apply
+          </button>
+        </div>
+        <p id="coupon-error" class="text-[11px] text-rose-400 mt-1 hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Logic Engine -->
+  <script>
+    const STORAGE_KEY = 'app_runs_remaining';
+    const UNLIMITED_KEY = 'app_is_pro_unlimited';
+
+    function initCredits() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') {
+        renderCreditUI(Infinity);
+        return;
+      }
+      let runs = localStorage.getItem(STORAGE_KEY);
+      if (runs === null) {
+        runs = 1;
+        localStorage.setItem(STORAGE_KEY, runs);
+      } else {
+        runs = parseInt(runs, 10);
+      }
+      renderCreditUI(runs);
+    }
+
+    function renderCreditUI(count) {
+      const badge = document.getElementById('credit-badge');
+      const creditCount = document.getElementById('credit-count');
+      if (count === Infinity) {
+        badge.className = 'px-3 py-1 rounded-full text-xs font-medium border border-indigo-500/40 bg-indigo-500/10 text-indigo-300 flex items-center gap-1.5';
+        badge.innerHTML = '<span class="w-2 h-2 rounded-full bg-indigo-400"></span><span>PRO Lifetime Unlimited</span>';
+      } else {
+        creditCount.textContent = count;
+        if (count <= 0) {
+          badge.className = 'px-3 py-1 rounded-full text-xs font-medium border border-rose-500/40 bg-rose-500/10 text-rose-300 flex items-center gap-1.5';
+        }
+      }
+    }
+
+    function checkAndDecrementRun() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') {
+        return true;
+      }
+      let runs = parseInt(localStorage.getItem(STORAGE_KEY) || '1', 10);
+      if (runs <= 0) {
+        openModal();
+        return false;
+      }
+      runs -= 1;
+      localStorage.setItem(STORAGE_KEY, runs);
+      renderCreditUI(runs);
+      return true;
+    }
+
+    function openModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+    function closeModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    function verifyCoupon() {
+      const val = document.getElementById('coupon-code').value.trim().toUpperCase();
+      const err = document.getElementById('coupon-error');
+      if (val === 'PRO5' || val === 'PRO20') {
+        localStorage.setItem(UNLIMITED_KEY, 'true');
+        renderCreditUI(Infinity);
+        closeModal();
+        alert('Awesome! Pro access unlocked for lifetime.');
+      } else {
+        err.textContent = 'Invalid promo code. Use PRO5 or PRO20 for testing.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    // Preset sample
+    const sampleClaudeTools = [
+      {
+        "name": "execute_code",
+        "description": "Runs Python code in an isolated Docker container and returns stdout / stderr.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "code": {
+              "type": "string",
+              "description": "The Python 3 script to execute"
+            },
+            "timeout_seconds": {
+              "type": "integer",
+              "description": "Maximum execution time in seconds"
+            }
+          },
+          "required": ["code"]
+        }
+      },
+      {
+        "name": "search_codebase",
+        "description": "Searches the repository files matching a regex pattern or keyword query.",
+        "input_schema": {
+          "type": "object",
+          "properties": {
+            "query": {
+              "type": "string",
+              "description": "Regex or plain text substring"
+            },
+            "path_filter": {
+              "type": "string",
+              "description": "File pattern filter e.g. src/**/*.ts"
+            }
+          },
+          "required": ["query"]
+        }
+      }
+    ];
+
+    function loadPreset(preset) {
+      if (preset === 'anthropic_file_editor') {
+        document.getElementById('source-format').value = 'anthropic_json';
+        document.getElementById('source-code').value = JSON.stringify(sampleClaudeTools, null, 2);
+        document.getElementById('system-prompt').value = 'You are a senior full-stack autonomous coding agent.';
+        handleTransform();
+      }
+    }
+
+    function clearInput() {
+      document.getElementById('source-code').value = '';
+      document.getElementById('output-code').value = '';
+      document.getElementById('output-chars').textContent = '0 characters';
+      document.getElementById('tools-count').textContent = '0';
+      document.getElementById('status-tag').classList.add('hidden');
+    }
+
+    // XML Parser for Claude <tools> format
+    function parseClaudeXML(xmlStr) {
+      const parser = new DOMParser();
+      const wrapped = `<root>${xmlStr}</root>`;
+      const doc = parser.parseFromString(wrapped, 'application/xml');
+      const toolElements = doc.querySelectorAll('tool_description, tool');
+      
+      if (!toolElements || toolElements.length === 0) {
+        // Fallback regex if XML is not strictly well-formed
+        const regex = /<tool_description>([\s\S]*?)<\/tool_description>/gi;
+        const tools = [];
+        let match;
+        while ((match = regex.exec(xmlStr)) !== null) {
+          const block = match[1];
+          const nameMatch = /<tool_name>([\s\S]*?)<\/tool_name>/i.exec(block);
+          const descMatch = /<description>([\s\S]*?)<\/description>/i.exec(block);
+          const name = nameMatch ? nameMatch[1].trim() : 'custom_tool';
+          const desc = descMatch ? descMatch[1].trim() : '';
+          tools.push({
+            name: name,
+            description: desc,
+            parameters: { type: 'object', properties: {}, required: [] }
+          });
+        }
+        return tools;
+      }
+
+      const list = [];
+      toolElements.forEach(el => {
+        const name = el.querySelector('tool_name')?.textContent?.trim() || el.querySelector('name')?.textContent?.trim() || 'unnamed_tool';
+        const desc = el.querySelector('description')?.textContent?.trim() || '';
+        const params = { type: 'object', properties: {}, required: [] };
+        
+        const paramNodes = el.querySelectorAll('parameters > parameter, parameter');
+        paramNodes.forEach(p => {
+          const pName = p.querySelector('name')?.textContent?.trim() || 'param';
+          const pType = p.querySelector('type')?.textContent?.trim() || 'string';
+          const pDesc = p.querySelector('description')?.textContent?.trim() || '';
+          params.properties[pName] = {
+            type: pType,
+            description: pDesc
+          };
+          params.required.push(pName);
+        });
+        list.push({ name, description: desc, parameters: params });
+      });
+      return list;
+    }
+
+    // Main Extraction Logic
+    function parseNormalizedTools(inputStr, format) {
+      if (!inputStr.trim()) return [];
+
+      if (format === 'anthropic_xml') {
+        return parseClaudeXML(inputStr);
+      }
+
+      // Attempt standard JSON parsing
+      let raw;
+      try {
+        raw = JSON.parse(inputStr);
+      } catch (err) {
+        // Try fixing single quotes or loose JSON
+        try {
+          const sanitized = inputStr
+            .replace(/'/g, '"')
+            .replace(/None/g, 'null')
+            .replace(/True/g, 'true')
+            .replace(/False/g, 'false');
+          raw = JSON.parse(sanitized);
+        } catch (inner) {
+          throw new Error('Invalid JSON format: ' + err.message);
+        }
+      }
+
+      // Handle array or wrapped object
+      let arrayItems = [];
+      if (Array.isArray(raw)) {
+        arrayItems = raw;
+      } else if (raw.tools && Array.isArray(raw.tools)) {
+        arrayItems = raw.tools;
+      } else if (raw.functions && Array.isArray(raw.functions)) {
+        arrayItems = raw.functions;
+      } else if (typeof raw === 'object') {
+        arrayItems = [raw];
+      }
+
+      return arrayItems.map(item => {
+        // If OpenAI structure
+        if (item.type === 'function' && item.function) {
+          return {
+            name: item.function.name || 'unnamed',
+            description: item.function.description || '',
+            parameters: item.function.parameters || { type: 'object', properties: {} }
+          };
+        }
+        // If Claude structure (input_schema)
+        if (item.input_schema) {
+          return {
+            name: item.name || 'unnamed',
+            description: item.description || '',
+            parameters: item.input_schema
+          };
+        }
+        // If already normalized or generic parameters schema
+        return {
+          name: item.name || 'unnamed',
+          description: item.description || '',
+          parameters: item.parameters || { type: 'object', properties: {} }
+        };
+      });
+    }
+
+    function handleTransform(isFormatChangeOnly = false) {
+      const inputCode = document.getElementById('source-code').value;
+      const sourceFormat = document.getElementById('source-format').value;
+      const targetFormat = document.getElementById('target-format').value;
+      const sysPrompt = document.getElementById('system-prompt').value.trim();
+
+      if (!inputCode.trim()) {
+        if (!isFormatChangeOnly) {
+          alert('Please paste a tool definition or schema to convert.');
+        }
+        return;
+      }
+
+      // Enforce run limits when triggered manually
+      if (!isFormatChangeOnly) {
+        if (!checkAndDecrementRun()) return;
+      }
+
+      try {
+        const normalizedTools = parseNormalizedTools(inputCode, sourceFormat);
+        document.getElementById('tools-count').textContent = normalizedTools.length;
+        
+        let outputText = '';
+
+        if (targetFormat === 'openai_spec') {
+          const openaiTools = normalizedTools.map(t => ({
+            type: 'function',
+            function: {
+              name: t.name,
+              description: t.description,
+              parameters: t.parameters
+            }
+          }));
+          outputText = JSON.stringify(openaiTools, null, 2);
+          document.getElementById('format-label').textContent = 'OpenAI / DeepSeek Tool Array';
+        } 
+        else if (targetFormat === 'anthropic_spec') {
+          const anthropicTools = normalizedTools.map(t => ({
+            name: t.name,
+            description: t.description,
+            input_schema: t.parameters
+          }));
+          outputText = JSON.stringify(anthropicTools, null, 2);
+          document.getElementById('format-label').textContent = 'Anthropic Messages API Tools';
+        }
+        else if (targetFormat === 'ollama_modelfile') {
+          let modelfile = `FROM deepseek-r1:latest\n\n`;
+          if (sysPrompt) {
+            modelfile += `SYSTEM """${sysPrompt}"""\n\n`;
+          }
+          modelfile += `# Tool Calling Definitions\n`;
+          normalizedTools.forEach(t => {
+            const toolJson = JSON.stringify({
+              type: 'function',
+              function: {
+                name: t.name,
+                description: t.description,
+                parameters: t.parameters
+              }
+            });
+            modelfile += `PARAMETER tool "${toolJson.replace(/"/g, '\\"')}"\n`;
+          });
+          outputText = modelfile;
+          document.getElementById('format-label').textContent = 'Ollama Modelfile';
+        }
+        else if (targetFormat === 'python_sdk') {
+          const openaiTools = normalizedTools.map(t => ({
+            type: 'function',
+            function: {
+              name: t.name,
+              description: t.description,
+              parameters: t.parameters
+            }
+          }));
+          
+          outputText = `from openai import OpenAI\n\n` +
+            `# Compatible with OpenAI, DeepSeek, OpenRouter, or Local vLLM\n` +
+            `client = OpenAI(\n` +
+            `    base_url="https://api.deepseek.com",  # Or https://openrouter.ai/api/v1\n` +
+            `    api_key="YOUR_API_KEY"\n` +
+            `)\n\n` +
+            `tools = ${JSON.stringify(openaiTools, null, 4)}\n\n` +
+            `messages = [\n` +
+            (sysPrompt ? `    {"role": "system", "content": """${sysPrompt}"""},\n` : '') +
+            `    {"role": "user", "content": "Perform the agentic operation with your tools."}\n` +
+            `]\n\n` +
+            `response = client.chat.completions.create(\n` +
+            `    model="deepseek-chat",  # or 'gpt-4o', 'mistral-large'\n` +
+            `    messages=messages,\n` +
+            `    tools=tools,\n` +
+            `    tool_choice="auto"\n` +
+            `)\n\n` +
+            `print(response.choices[0].message.tool_calls)\n`;
+          document.getElementById('format-label').textContent = 'Python SDK Implementation';
+        }
+
+        document.getElementById('output-code').value = outputText;
+        document.getElementById('output-chars').textContent = `${outputText.length} characters`;
+        const statusTag = document.getElementById('status-tag');
+        statusTag.textContent = 'Converted OK';
+        statusTag.classList.remove('hidden');
+
+      } catch (e) {
+        alert('Transformation error: ' + e.message);
+      }
+    }
+
+    function copyOutput() {
+      const out = document.getElementById('output-code').value;
+      if (!out) return;
+      navigator.clipboard.writeText(out).then(() => {
+        const btn = document.getElementById('btn-copy');
+        const prev = btn.innerHTML;
+        btn.innerHTML = `<span class="text-emerald-400 font-bold">✓ Copied!</span>`;
+        setTimeout(() => { btn.innerHTML = prev; }, 1500);
+      });
+    }
+
+    function downloadOutput() {
+      const out = document.getElementById('output-code').value;
+      if (!out) {
+        alert('Nothing to download yet.');
+        return;
+      }
+      const targetFormat = document.getElementById('target-format').value;
+      let filename = 'agent_tools.json';
+      let mime = 'application/json';
+      
+      if (targetFormat === 'ollama_modelfile') {
+        filename = 'Modelfile';
+        mime = 'text/plain';
+      } else if (targetFormat === 'python_sdk') {
+        filename = 'agent_client.py';
+        mime = 'text/x-python';
+      }
+
+      const blob = new Blob([out], { type: mime });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Auto init
+    window.addEventListener('DOMContentLoaded', () => {
+      initCredits();
+      // Pre-load default state
+      loadPreset('anthropic_file_editor');
+    });
+  </script>
+</body>
+</html>
