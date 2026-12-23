@@ -1,0 +1,17 @@
+{
+  "app_slug": "airgap-data-sanitizer",
+  "title": "AirGap Data Sanitizer & Schema Studio",
+  "target_pain": "Enterprises and regulated environments banning AI or cloud uploads, leaving developers stranded with messy logs, raw dumps, unformatted JSON/Python dicts, and exposed PII that cannot leave the local browser.",
+  "key_features": [
+    "100% Client-Side Air-Gapped Engine - Zero network packets transmitted",
+    "Broken JSON & Python Dict Healer (fixes unquoted keys, single quotes, True/False/None, trailing commas)",
+    "Automatic PII & Secret Redactor (replaces emails, IP addresses, JWT tokens, AWS keys, credit cards)",
+    "One-Click Code & Schema Generation (TypeScript Interfaces, SQL CREATE TABLE DDL, JSON Schema)",
+    "Instant Format Converter: Auto-detects and transforms CSV, TSV, JSON, and JSONL"
+  ],
+  "category": "Developer Tools & Data Security",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

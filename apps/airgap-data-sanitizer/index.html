@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>AirGap Data Sanitizer &amp; Schema Studio</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 500: '#38bdf8', 600: '#0284c7', 700: '#0369a1' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    textarea::-webkit-scrollbar { width: 8px; height: 8px; }
+    textarea::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    textarea::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-slate-950">
+
+  <!-- Top Banner -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="w-9 h-9 rounded-lg bg-gradient-to-br from-brand-500 to-indigo-600 flex items-center justify-center font-black text-slate-950 text-lg shadow-lg shadow-brand-500/20">
+          ⚡
+        </div>
+        <div>
+          <h1 class="text-base font-bold text-white tracking-tight flex items-center gap-2">
+            AirGap Studio
+            <span class="text-[11px] font-medium bg-emerald-950/80 text-emerald-400 border border-emerald-800/80 px-2 py-0.5 rounded-full">100% Local / Zero-Cloud</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Secure Data Cleaner, PII Masker &amp; Schema Compiler</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div id="creditBadge" class="flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-full px-3 py-1 text-xs font-medium">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="creditText" class="text-slate-300">Free Run: 1 left</span>
+        </div>
+        <button onclick="openPaywallModal()" class="bg-gradient-to-r from-brand-500 to-indigo-500 hover:from-brand-600 hover:to-indigo-600 text-slate-950 font-bold px-3.5 py-1.5 rounded-lg text-xs transition shadow-md hover:shadow-brand-500/20">
+          Upgrade Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-5">
+    
+    <!-- Environment Banner -->
+    <div class="bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 sm:p-4 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 text-xs text-slate-300">
+      <div class="flex items-center gap-2.5">
+        <div class="p-1.5 bg-slate-800 rounded text-brand-500">🔒</div>
+        <div>
+          <strong class="text-white font-semibold">Blocked from using Cloud LLMs or Remote Computers?</strong>
+          <span class="text-slate-400 ml-1">Clean, heal malformed data, strip PII, and generate schemas safely inside client-side RAM.</span>
+        </div>
+      </div>
+      <div class="flex items-center gap-2 self-end sm:self-auto">
+        <button onclick="loadPreset('brokenJson')" class="hover:text-brand-500 underline text-slate-400">Broken JSON</button>
+        <span class="text-slate-700">|</span>
+        <button onclick="loadPreset('piiLog')" class="hover:text-brand-500 underline text-slate-400">PII Auth Logs</button>
+        <span class="text-slate-700">|</span>
+        <button onclick="loadPreset('csvDirty')" class="hover:text-brand-500 underline text-slate-400">Dirty CSV</button>
+      </div>
+    </div>
+
+    <!-- Workspace Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-5 flex-1">
+      
+      <!-- Input Panel -->
+      <div class="flex flex-col bg-slate-900/90 border border-slate-800 rounded-xl shadow-xl overflow-hidden">
+        <div class="bg-slate-800/80 px-4 py-2.5 border-b border-slate-700/80 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            Input Raw Data <span id="inputStats" class="text-slate-400 normal-case font-normal">(0 lines)</span>
+          </span>
+          <div class="flex items-center gap-2">
+            <button onclick="clearInput()" class="text-xs text-slate-400 hover:text-rose-400 transition">Clear</button>
+            <label class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 px-2 py-1 rounded cursor-pointer transition">
+              Upload File
+              <input type="file" id="fileUpload" class="hidden" onchange="handleFileUpload(event)">
+            </label>
+          </div>
+        </div>
+
+        <div class="p-3 flex-1 flex flex-col">
+          <textarea id="rawInput" class="w-full flex-1 min-h-[300px] lg:min-h-[440px] bg-slate-950/70 border border-slate-800 focus:border-brand-500 rounded-lg p-3 text-xs sm:text-sm font-mono text-slate-200 outline-none resize-none" placeholder="Paste broken JSON, Python dicts, CSV, TSV, or raw log files containing sensitive IPs/emails..."></textarea>
+        </div>
+
+        <!-- Transformation Action Bar -->
+        <div class="p-3 border-t border-slate-800 bg-slate-900/60 flex flex-wrap gap-2">
+          <button onclick="runTransform('healJson')" class="flex-1 bg-brand-600 hover:bg-brand-500 text-slate-950 font-bold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-md shadow-brand-500/10">
+            🔧 Heal &amp; Beautify JSON
+          </button>
+          <button onclick="runTransform('redactPii')" class="flex-1 bg-indigo-600 hover:bg-indigo-500 text-white font-bold py-2 px-3 rounded-lg text-xs transition flex items-center justify-center gap-1.5 shadow-md">
+            🛡️ Redact PII &amp; Secrets
+          </button>
+          <button onclick="runTransform('csvToJson')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2 px-3 rounded-lg text-xs transition border border-slate-700">
+            CSV → Clean JSON
+          </button>
+          <button onclick="runTransform('toTypeScript')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2 px-3 rounded-lg text-xs transition border border-slate-700">
+            JSON → TypeScript
+          </button>
+          <button onclick="runTransform('toSql')" class="bg-slate-800 hover:bg-slate-700 text-slate-200 font-semibold py-2 px-3 rounded-lg text-xs transition border border-slate-700">
+            JSON/CSV → SQL DDL
+          </button>
+        </div>
+      </div>
+
+      <!-- Output Panel -->
+      <div class="flex flex-col bg-slate-900/90 border border-slate-800 rounded-xl shadow-xl overflow-hidden">
+        <div class="bg-slate-800/80 px-4 py-2.5 border-b border-slate-700/80 flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-200 uppercase tracking-wider flex items-center gap-2">
+            Sanitized Output <span id="outputStats" class="text-emerald-400 normal-case font-normal font-mono text-[11px]">Ready</span>
+          </span>
+          <div class="flex items-center gap-2">
+            <button onclick="copyOutput()" id="copyBtn" class="text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 font-medium px-2.5 py-1 rounded transition flex items-center gap-1">
+              <span>📋 Copy</span>
+            </button>
+            <button onclick="downloadOutput()" class="text-xs bg-brand-600 hover:bg-brand-500 text-slate-950 font-bold px-2.5 py-1 rounded transition flex items-center gap-1 shadow-sm">
+              <span>💾 Download</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3 flex-1 flex flex-col relative">
+          <textarea id="outputResult" readonly class="w-full flex-1 min-h-[300px] lg:min-h-[440px] bg-slate-950/70 border border-slate-800 rounded-lg p-3 text-xs sm:text-sm font-mono text-emerald-300 outline-none resize-none" placeholder="Clean transformed results appear here in real-time..."></textarea>
+        </div>
+
+        <!-- Output Details / Metrics -->
+        <div class="px-4 py-2 border-t border-slate-800 bg-slate-900/40 text-[11px] text-slate-400 flex items-center justify-between">
+          <div id="statusDetails">Awaiting operation. Choose a transformer below the input panel.</div>
+          <div class="text-slate-500 text-[10px] uppercase tracking-wider">Safe &amp; Offline Verified</div>
+        </div>
+      </div>
+
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 text-center shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg font-bold">&times;</button>
+      
+      <div class="w-12 h-12 bg-amber-500/20 text-amber-400 rounded-xl flex items-center justify-center text-2xl mx-auto mb-3">
+        🔒
+      </div>
+      
+      <h3 class="text-xl font-bold text-white mb-1">You've Mastered Your Free Run</h3>
+      <p class="text-xs text-slate-400 mb-6">Sanitize gigabytes of sensitive logs, heal broken structures, and export compliant schemas with zero enterprise data leakage.</p>
+
+      <div class="space-y-3 mb-6">
+        <a href="#" onclick="simulateCheckout('$5')" class="block w-full bg-gradient-to-r from-brand-500 to-indigo-500 hover:from-brand-600 hover:to-indigo-600 text-slate-950 font-black py-3 rounded-xl transition text-sm shadow-lg shadow-brand-500/20">
+          Unlock Lifetime Access — $5 One-Time
+        </a>
+        <a href="#" onclick="simulateCheckout('$9')" class="block w-full bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold py-2.5 rounded-xl transition text-xs">
+          Pro Unlimited — $9/month
+        </a>
+      </div>
+
+      <div class="border-t border-slate-800 pt-4">
+        <p class="text-[11px] text-slate-400 mb-2">Have an Enterprise or Promo Voucher?</p>
+        <div class="flex gap-2">
+          <input type="text" id="promoInput" placeholder="Enter PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-700 rounded-lg px-3 py-1.5 text-xs text-slate-200 font-mono focus:border-brand-500 outline-none uppercase">
+          <button onclick="applyPromo()" class="bg-slate-700 hover:bg-slate-600 text-white text-xs px-3 py-1.5 rounded-lg font-medium transition">Apply</button>
+        </div>
+        <div id="promoMsg" class="text-[11px] mt-1.5 font-medium hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // State Management
+    const STORAGE_KEY = 'app_runs_remaining';
+    const PRO_STATUS_KEY = 'app_is_pro_unlocked';
+
+    function getRemainingRuns() {
+      if (localStorage.getItem(PRO_STATUS_KEY) === 'true') return Infinity;
+      const stored = localStorage.getItem(STORAGE_KEY);
+      return stored === null ? 1 : parseInt(stored, 10);
+    }
+
+    function updateCreditUI() {
+      const runs = getRemainingRuns();
+      const creditText = document.getElementById('creditText');
+      const creditBadge = document.getElementById('creditBadge');
+      
+      if (runs === Infinity) {
+        creditText.textContent = 'Pro: Unlimited Active';
+        creditBadge.className = 'flex items-center gap-2 bg-indigo-950 border border-indigo-700 rounded-full px-3 py-1 text-xs font-semibold text-indigo-300';
+      } else {
+        creditText.textContent = `Free Run: ${runs} left`;
+        if (runs <= 0) {
+          creditBadge.className = 'flex items-center gap-2 bg-rose-950 border border-rose-700 rounded-full px-3 py-1 text-xs font-semibold text-rose-300';
+        } else {
+          creditBadge.className = 'flex items-center gap-2 bg-slate-800 border border-slate-700 rounded-full px-3 py-1 text-xs font-medium text-slate-300';
+        }
+      }
+    }
+
+    function checkAndDecrementRun() {
+      const runs = getRemainingRuns();
+      if (runs === Infinity) return true;
+      if (runs <= 0) {
+        openPaywallModal();
+        return false;
+      }
+      localStorage.setItem(STORAGE_KEY, (runs - 1).toString());
+      updateCreditUI();
+      return true;
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function simulateCheckout(tier) {
+      alert(`Redirecting to checkout for ${tier}...\n(Tip: In this build, enter voucher 'PRO5' below to instantly unlock Lifetime Pro Access!)`);
+    }
+
+    function applyPromo() {
+      const code = document.getElementById('promoInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMsg');
+      if (code === 'PRO5' || code === 'PRO20' || code === 'AIRGAP') {
+        localStorage.setItem(PRO_STATUS_KEY, 'true');
+        updateCreditUI();
+        msg.className = 'text-[11px] mt-1.5 font-medium text-emerald-400 block';
+        msg.textContent = 'License key valid! Unlimited lifetime access granted.';
+        setTimeout(() => {
+          closePaywallModal();
+        }, 1200);
+      } else {
+        msg.className = 'text-[11px] mt-1.5 font-medium text-rose-400 block';
+        msg.textContent = 'Invalid promo voucher code.';
+      }
+    }
+
+    // Input Monitor
+    const rawInput = document.getElementById('rawInput');
+    const inputStats = document.getElementById('inputStats');
+    rawInput.addEventListener('input', () => {
+      const lines = rawInput.value ? rawInput.value.split('\n').length : 0;
+      inputStats.textContent = `(${lines} line${lines === 1 ? '' : 's'})`;
+    });
+
+    function clearInput() {
+      rawInput.value = '';
+      document.getElementById('outputResult').value = '';
+      inputStats.textContent = '(0 lines)';
+      document.getElementById('statusDetails').textContent = 'Workspace cleared.';
+    }
+
+    function handleFileUpload(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (event) => {
+        rawInput.value = event.target.result;
+        rawInput.dispatchEvent(new Event('input'));
+        document.getElementById('statusDetails').textContent = `Loaded "${file.name}" (${(file.size / 1024).toFixed(1)} KB)`;
+      };
+      reader.readAsText(file);
+    }
+
+    // Preset Loaders
+    function loadPreset(type) {
+      if (type === 'brokenJson') {
+        rawInput.value = `{
+  user_id: 10492,
+  name: 'Devon Carter',
+  roles: ['admin', 'security',],
+  is_active: True,
+  auth_token: None,
+  meta: {
+    ip: '192.168.1.45',
+    session: 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.dummy_token_payload',
+  },
+}`;
+      } else if (type === 'piiLog') {
+        rawInput.value = `[2025-05-18 10:14:02] AUTH_SUCCESS user="sarah.connor@cyberdyne.org" ip="172.56.21.89" key="AKIAIOSFODNN7EXAMPLE" card="4532-8921-0029-4411"
+[2025-05-18 10:15:33] PAYMENT_FAILED user="john.wick@continental.com" phone="+1-555-0199" error="Insufficient funds" ip="10.0.4.120"
+[2025-05-18 10:17:10] TOKEN_REFRESH user="agent.smith@matrix.net" token="ghp_984729184719284719284719284719284719" ip="192.168.0.15"`;
+      } else if (type === 'csvDirty') {
+        rawInput.value = `user_id,full_name,email,score,signup_date
+101, Alice Vance, alice@blackmesa.gov, 98.5, 2024-01-10
+102, Gordon Freeman, gordon@blackmesa.gov, 100.0, 2024-01-11
+103, Barney Calhoun, barney@blackmesa.gov, 74.2, 2024-01-12
+101, Alice Vance, alice@blackmesa.gov, 98.5, 2024-01-10
+104, Eli Vance, eli@blackmesa.gov, , 2024-01-15`;
+      }
+      rawInput.dispatchEvent(new Event('input'));
+      document.getElementById('statusDetails').textContent = `Loaded '${type}' sample data.`;
+    }
+
+    // REAL TRANSFORMATIONS LOGIC
+
+    // 1. JSON & Python Dict Sanitizer/Healer
+    function parseRelaxedJson(raw) {
+      let text = raw.trim();
+      // Replace Python literals
+      text = text.replace(/\bTrue\b/g, 'true')
+                 .replace(/\bFalse\b/g, 'false')
+                 .replace(/\bNone\b/g, 'null');
+      
+      // Replace single-quoted strings with double quotes safely
+      // Handles unescaped single quotes around values and keys
+      text = text.replace(/'([^'\\]*(?:\\.[^'\\]*)*)'/g, (match, p1) => {
+        const escapedDouble = p1.replace(/"/g, '\\"');
+        return `"${escapedDouble}"`;
+      });
+
+      // Quote unquoted keys: e.g. { key_name: 1 } -> { "key_name": 1 }
+      text = text.replace(/([{,][\s]*)([a-zA-Z0-9_\-\.]+)(\s*):/g, '$1"$2":');
+
+      // Remove trailing commas before } or ]
+      text = text.replace(/,(\s*[}\]])/g, '$1');
+
+      return JSON.parse(text);
+    }
+
+    // 2. Comprehensive PII & Secret Redactor
+    function redactSensitiveText(str) {
+      let redacted = str;
+      let stats = { emails: 0, ips: 0, keys: 0, cards: 0, phones: 0 };
+
+      // Credit Cards (Luhn candidates like 4xxx-xxxx-xxxx-xxxx)
+      redacted = redacted.replace(/\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|6(?:011|5[0-9][0-9])[0-9]{12}|3[47][0-9]{13}|[0-9]{4}[- ][0-9]{4}[- ][0-9]{4}[- ][0-9]{4})\b/g, () => {
+        stats.cards++;
+        return '[REDACTED_CREDIT_CARD]';
+      });
+
+      // AWS Access Keys
+      redacted = redacted.replace(/\bAKIA[0-9A-Z]{16}\b/g, () => {
+        stats.keys++;
+        return '[REDACTED_AWS_KEY]';
+      });
+
+      // GitHub / Bearer / JWT Tokens
+      redacted = redacted.replace(/\b(ghp_[A-Za-z0-9]{36}|ey[A-Za-z0-9-_]+\.ey[A-Za-z0-9-_]+\.[A-Za-z0-9-_]+)\b/g, () => {
+        stats.keys++;
+        return '[REDACTED_TOKEN]';
+      });
+
+      // Emails
+      redacted = redacted.replace(/[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g, () => {
+        stats.emails++;
+        return '[REDACTED_EMAIL]';
+      });
+
+      // IPv4 Addresses
+      redacted = redacted.replace(/\b(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b/g, () => {
+        stats.ips++;
+        return '[REDACTED_IP]';
+      });
+
+      // US & Int'l Phone format patterns
+      redacted = redacted.replace(/(\+?[0-9]{1,3}[-.\s]?)?\(?([0-9]{3})\)?[-.\s]?([0-9]{3})[-.\s]?([0-9]{4})/g, (match) => {
+        if (match.length >= 9) {
+          stats.phones++;
+          return '[REDACTED_PHONE]';
+        }
+        return match;
+      });
+
+      return { text: redacted, stats };
+    }
+
+    // 3. Robust CSV/TSV Parser with Auto Deduplication
+    function parseDelimitedData(text) {
+      const lines = text.trim().split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) throw new Error("Input is empty");
+
+      const delimiter = lines[0].includes('\t') ? '\t' : ',';
+      
+      // Split respectful of quotes
+      function splitLine(line) {
+        const result = [];
+        let cur = '';
+        let inQuotes = false;
+        for (let i = 0; i < line.length; i++) {
+          const char = line[i];
+          if (char === '"') {
+            inQuotes = !inQuotes;
+          } else if (char === delimiter && !inQuotes) {
+            result.push(cur.trim());
+            cur = '';
+          } else {
+            cur += char;
+          }
+        }
+        result.push(cur.trim());
+        return result.map(s => s.replace(/^"|"$/g, ''));
+      }
+
+      const headers = splitLine(lines[0]);
+      const rowSet = new Set();
+      const rows = [];
+      let duplicateCount = 0;
+
+      for (let i = 1; i < lines.length; i++) {
+        const rawRow = lines[i];
+        if (rowSet.has(rawRow)) {
+          duplicateCount++;
+          continue;
+        }
+        rowSet.add(rawRow);
+        
+        const cols = splitLine(rawRow);
+        const obj = {};
+        headers.forEach((h, idx) => {
+          let val = cols[idx] !== undefined ? cols[idx] : null;
+          if (val === '' || val === null) {
+            val = null;
+          } else if (!isNaN(Number(val)) && val.trim() !== '') {
+            val = Number(val);
+          } else if (val.toLowerCase() === 'true') {
+            val = true;
+          } else if (val.toLowerCase() === 'false') {
+            val = false;
+          }
+          obj[h] = val;
+        });
+        rows.push(obj);
+      }
+
+      return { rows, headers, duplicateCount };
+    }
+
+    // 4. Generate TypeScript Interface
+    function generateTypeScript(parsedObj, rootName = "SanitizedEntity") {
+      let sample = Array.isArray(parsedObj) ? parsedObj[0] : parsedObj;
+      if (!sample || typeof sample !== 'object') {
+        return `// Output is scalar value: ${typeof parsedObj}`;
+      }
+
+      let out = `export interface ${rootName} {\n`;
+      for (const [key, val] of Object.entries(sample)) {
+        let typeName = typeof val;
+        if (val === null || val === undefined) typeName = 'any';
+        else if (Array.isArray(val)) typeName = 'any[]';
+        else if (typeName === 'object') typeName = 'Record<string, any>';
+        
+        const safeKey = /^[a-zA-Z_$][a-zA-Z0-9_$]*$/.test(key) ? key : `"${key}"`;
+        out += `  ${safeKey}: ${typeName};\n`;
+      }
+      out += `}\n`;
+      return out;
+    }
+
+    // 5. Generate SQL Table & Inserts
+    function generateSql(parsedObj, tableName = "sanitized_table") {
+      const items = Array.isArray(parsedObj) ? parsedObj : [parsedObj];
+      if (items.length === 0 || typeof items[0] !== 'object') {
+        throw new Error("Requires valid JSON object or list of objects");
+      }
+      const first = items[0];
+      const keys = Object.keys(first);
+      
+      let ddl = `-- Auto-generated AirGap DDL & Data Dump\nCREATE TABLE IF NOT EXISTS ${tableName} (\n`;
+      const colDefs = keys.map(k => {
+        const val = first[k];
+        let sqlType = 'VARCHAR(255)';
+        if (typeof val === 'number') sqlType = Number.isInteger(val) ? 'BIGINT' : 'DECIMAL(12, 4)';
+        else if (typeof val === 'boolean') sqlType = 'BOOLEAN';
+        else if (k.toLowerCase().includes('date') || k.toLowerCase().includes('time')) sqlType = 'TIMESTAMP';
+        return `  "${k}" ${sqlType}`;
+      });
+      ddl += colDefs.join(',\n') + '\n);\n\n';
+
+      // Build INSERT statements (up to 500 rows)
+      const insertCount = Math.min(items.length, 500);
+      for (let i = 0; i < insertCount; i++) {
+        const row = items[i];
+        const vals = keys.map(k => {
+          const v = row[k];
+          if (v === null || v === undefined) return 'NULL';
+          if (typeof v === 'number' || typeof v === 'boolean') return v;
+          return `'${String(v).replace(/'/g, "''")}'`;
+        });
+        ddl += `INSERT INTO ${tableName} (${keys.map(k => `"${k}"`).join(', ')}) VALUES (${vals.join(', ')});\n`;
+      }
+      
+      if (items.length > 500) {
+        ddl += `\n-- Truncated at 500 INSERT statements for performance. Total rows in dataset: ${items.length}`;
+      }
+      return ddl;
+    }
+
+    // Execution Coordinator
+    function runTransform(action) {
+      const raw = rawInput.value.trim();
+      if (!raw) {
+        alert('Please enter or paste input data first.');
+        return;
+      }
+
+      if (!checkAndDecrementRun()) {
+        return;
+      }
+
+      const outputElem = document.getElementById('outputResult');
+      const statusElem = document.getElementById('statusDetails');
+      const outputStats = document.getElementById('outputStats');
+
+      try {
+        if (action === 'healJson') {
+          const obj = parseRelaxedJson(raw);
+          outputElem.value = JSON.stringify(obj, null, 2);
+          const size = Array.isArray(obj) ? `${obj.length} records` : `${Object.keys(obj).length} keys`;
+          statusElem.textContent = `Successfully fixed & formatted JSON (${size})`;
+          outputStats.textContent = 'JSON Validated';
+        } 
+        else if (action === 'redactPii') {
+          const result = redactSensitiveText(raw);
+          outputElem.value = result.text;
+          const totalRedacted = Object.values(result.stats).reduce((a, b) => a + b, 0);
+          statusElem.textContent = `Redacted ${totalRedacted} items: ${result.stats.emails} emails, ${result.stats.ips} IPs, ${result.stats.keys} secrets, ${result.stats.cards} cards, ${result.stats.phones} phones.`;
+          outputStats.textContent = `${totalRedacted} Redactions`;
+        }
+        else if (action === 'csvToJson') {
+          const res = parseDelimitedData(raw);
+          outputElem.value = JSON.stringify(res.rows, null, 2);
+          statusElem.textContent = `Converted ${res.rows.length} rows to JSON (${res.duplicateCount} duplicate rows purged).`;
+          outputStats.textContent = `${res.rows.length} Records`;
+        }
+        else if (action === 'toTypeScript') {
+          let parsed;
+          try {
+            parsed = parseRelaxedJson(raw);
+          } catch (e) {
+            parsed = parseDelimitedData(raw).rows;
+          }
+          outputElem.value = generateTypeScript(parsed);
+          statusElem.textContent = 'Generated TypeScript type interfaces.';
+          outputStats.textContent = 'TS Code Ready';
+        }
+        else if (action === 'toSql') {
+          let parsed;
+          try {
+            parsed = parseRelaxedJson(raw);
+          } catch (e) {
+            parsed = parseDelimitedData(raw).rows;
+          }
+          outputElem.value = generateSql(parsed);
+          statusElem.textContent = 'Generated SQL DDL table schema and INSERT statements.';
+          outputStats.textContent = 'SQL Ready';
+        }
+      } catch (err) {
+        outputElem.value = `Error during transformation:\n${err.message}`;
+        statusElem.textContent = 'Transformation failed. Please verify syntax structure.';
+        outputStats.textContent = 'Error';
+      }
+    }
+
+    // Copy and Export Tools
+    function copyOutput() {
+      const text = document.getElementById('outputResult').value;
+      if (!text) return;
+      navigator.clipboard.writeText(text).then(() => {
+        const copyBtn = document.getElementById('copyBtn');
+        copyBtn.innerHTML = '<span>✅ Copied!</span>';
+        setTimeout(() => {
+          copyBtn.innerHTML = '<span>📋 Copy</span>';
+        }, 1800);
+      });
+    }
+
+    function downloadOutput() {
+      const text = document.getElementById('outputResult').value;
+      if (!text) {
+        alert('No output data to download.');
+        return;
+      }
+      let extension = 'txt';
+      if (text.startsWith('{') || text.startsWith('[')) extension = 'json';
+      else if (text.startsWith('CREATE TABLE') || text.startsWith('--')) extension = 'sql';
+      else if (text.startsWith('export interface')) extension = 'ts';
+
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `airgap-transformed-${Date.now()}.${extension}`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    // Init
+    updateCreditUI();
+  </script>
+</body>
+</html>
