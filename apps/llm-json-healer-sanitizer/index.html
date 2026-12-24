@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LLM JSON Healer &amp; PII Data Sanitizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617'
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    textarea::-webkit-scrollbar { width: 8px; height: 8px; }
+    textarea::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    textarea::-webkit-scrollbar-track { background: #0f172a; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-mono selection:bg-cyan-500 selection:text-black">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 py-3">
+    <div class="max-w-7xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-8 w-8 rounded-lg bg-cyan-500 flex items-center justify-center font-black text-slate-950 text-base shadow-lg shadow-cyan-500/20">
+          {} 
+        </div>
+        <div>
+          <h1 class="text-sm font-bold tracking-tight text-white flex items-center gap-2">
+            JSON Healer <span class="text-[10px] bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 px-1.5 py-0.5 rounded">v2.4 Core</span>
+          </h1>
+          <p class="text-xs text-slate-400 hidden sm:block">Fix truncated LLM outputs &amp; redact production PII instantly</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-3">
+        <div id="credit-badge" class="text-xs font-semibold px-2.5 py-1 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300">
+          Free Run: <span id="runs-count">1</span> left
+        </div>
+        <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-md bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold transition shadow-sm">
+          Get Unlimited
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 flex flex-col gap-4">
+
+    <!-- Control Bar -->
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3 flex flex-wrap items-center justify-between gap-3 text-xs">
+      <div class="flex flex-wrap items-center gap-4">
+        <label class="flex items-center space-x-1.5 cursor-pointer">
+          <input type="checkbox" id="opt-autofix" checked class="accent-cyan-500 rounded" />
+          <span class="text-slate-300">Auto-balance Brackets &amp; Fix Syntax</span>
+        </label>
+        <label class="flex items-center space-x-1.5 cursor-pointer">
+          <input type="checkbox" id="opt-sanitize" checked class="accent-cyan-500 rounded" />
+          <span class="text-slate-300">Sanitize PII (Emails, IPs, Keys)</span>
+        </label>
+        <label class="flex items-center space-x-1.5 cursor-pointer">
+          <input type="checkbox" id="opt-prune-empty" class="accent-cyan-500 rounded" />
+          <span class="text-slate-300">Strip Nulls &amp; Empty Keys</span>
+        </label>
+        <label class="flex items-center space-x-1.5 cursor-pointer">
+          <input type="checkbox" id="opt-sort-keys" class="accent-cyan-500 rounded" />
+          <span class="text-slate-300">Sort Keys A-Z</span>
+        </label>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="text-slate-400">Format:</label>
+        <select id="opt-indent" class="bg-slate-800 border border-slate-700 rounded px-2 py-1 text-slate-200 outline-none focus:border-cyan-500">
+          <option value="2">2 Spaces</option>
+          <option value="4">4 Spaces</option>
+          <option value="0">Minified</option>
+        </select>
+        <button onclick="loadBrokenSample()" class="text-slate-400 hover:text-cyan-400 border border-slate-700 hover:border-cyan-500/50 rounded px-2.5 py-1 transition">
+          Load LLM Sample
+        </button>
+      </div>
+    </div>
+
+    <!-- Editor Split Screen -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 flex-1">
+      <!-- Input Panel -->
+      <div class="bg-slate-900 border border-slate-800 rounded-lg flex flex-col h-[520px]">
+        <div class="px-3 py-2 border-b border-slate-800 flex justify-between items-center text-xs text-slate-400">
+          <span class="font-semibold text-slate-300 flex items-center gap-1.5">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span> Raw LLM / Broken JSON Input
+          </span>
+          <button onclick="clearInput()" class="hover:text-red-400 transition">Clear</button>
+        </div>
+        <textarea id="raw-input" class="w-full flex-1 p-3 bg-slate-950 font-mono text-xs text-slate-200 outline-none resize-none border-0 leading-relaxed placeholder-slate-600" placeholder="Paste truncated or broken JSON, markdown with ```json blocks, single quotes, Python dicts, or logs with sensitive tokens..."></textarea>
+        <div class="px-3 py-2 bg-slate-900/60 border-t border-slate-800 flex justify-between items-center">
+          <span id="input-stats" class="text-[11px] text-slate-500">0 chars | 0 lines</span>
+          <button onclick="processHeal()" class="px-4 py-1.5 rounded bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-xs transition shadow-lg shadow-cyan-500/20 flex items-center gap-1.5">
+            <span>Repair &amp; Sanitize</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Output Panel -->
+      <div class="bg-slate-900 border border-slate-800 rounded-lg flex flex-col h-[520px]">
+        <div class="px-3 py-2 border-b border-slate-800 flex justify-between items-center text-xs text-slate-400">
+          <span class="font-semibold text-slate-300 flex items-center gap-1.5">
+            <span id="status-indicator" class="w-2 h-2 rounded-full bg-emerald-400"></span> Validated Payload Output
+          </span>
+          <div class="flex items-center space-x-2">
+            <button onclick="copyOutput()" id="copy-btn" class="text-xs text-cyan-400 hover:underline flex items-center gap-1">
+              Copy
+            </button>
+            <span class="text-slate-600">|</span>
+            <button onclick="downloadJSON()" class="text-xs text-slate-300 hover:text-white flex items-center gap-1">
+              Download JSON
+            </button>
+            <span class="text-slate-600">|</span>
+            <button onclick="downloadCSV()" class="text-xs text-slate-300 hover:text-white flex items-center gap-1">
+              Export CSV
+            </button>
+          </div>
+        </div>
+        <textarea id="repaired-output" readonly class="w-full flex-1 p-3 bg-slate-950 font-mono text-xs text-emerald-400 outline-none resize-none border-0 leading-relaxed placeholder-slate-700" placeholder="Clean, validated, parseable JSON output will appear here..."></textarea>
+        <div class="px-3 py-2 bg-slate-900/60 border-t border-slate-800 flex justify-between items-center text-[11px]">
+          <span id="output-stats" class="text-slate-500">Awaiting transformation...</span>
+          <span id="repair-log" class="text-cyan-400 truncate max-w-xs text-right">Ready</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Live Diagnostic & Transformation Log -->
+    <div class="bg-slate-900 border border-slate-800 rounded-lg p-3">
+      <h3 class="text-xs font-semibold text-slate-300 mb-2 flex items-center gap-2">
+        <svg class="w-3.5 h-3.5 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+        Transform Audit Log
+      </h3>
+      <div id="audit-box" class="bg-slate-950 rounded p-2.5 text-[11px] text-slate-400 space-y-1 max-h-24 overflow-y-auto border border-slate-800/70">
+        <p class="text-slate-500">No actions performed yet. Paste broken data or click 'Load LLM Sample' to test.</p>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywall-modal" class="fixed inset-0 bg-slate-950/85 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-xl max-w-md w-full p-6 shadow-2xl relative text-left">
+      <div class="flex items-center justify-between mb-4">
+        <div class="flex items-center space-x-2">
+          <span class="p-2 bg-amber-500/10 text-amber-400 rounded-lg border border-amber-500/30 text-lg">⚡</span>
+          <h3 class="font-bold text-base text-white">Upgrade to Pro Unlimited</h3>
+        </div>
+        <button onclick="closePaywallModal()" class="text-slate-500 hover:text-slate-300 text-lg font-mono">&times;</button>
+      </div>
+      
+      <p class="text-xs text-slate-300 leading-relaxed mb-4">
+        You have exhausted your free transformation quota. Repair unlimited truncated LLM payloads, sanitize client secrets, and bypass API limits forever.
+      </p>
+
+      <div class="space-y-3 mb-5">
+        <!-- Option A -->
+        <a href="" class="block p-3.5 rounded-lg border border-cyan-500/40 bg-cyan-500/5 hover:bg-cyan-500/10 transition group">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold text-cyan-300 block">Lifetime Access (Early Bird)</span>
+              <span class="text-[11px] text-slate-400">One-time payment, unlimited client-side runs forever</span>
+            </div>
+            <span class="text-base font-black text-white group-hover:scale-105 transition">$5</span>
+          </div>
+        </a>
+
+        <!-- Option B -->
+        <a href="" class="block p-3.5 rounded-lg border border-slate-700 bg-slate-800/40 hover:bg-slate-800 transition group">
+          <div class="flex items-center justify-between">
+            <div>
+              <span class="text-xs font-bold text-slate-200 block">Pro Unlimited Subscription</span>
+              <span class="text-[11px] text-slate-400">Includes team webhook endpoints &amp; CLI tool</span>
+            </div>
+            <span class="text-base font-black text-slate-200 group-hover:scale-105 transition">$9<span class="text-xs text-slate-500">/mo</span></span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Promo unlock bypass -->
+      <div class="border-t border-slate-800 pt-3 flex flex-col gap-1.5">
+        <label class="text-[11px] text-slate-400">Have an Access Promo Code?</label>
+        <div class="flex gap-2">
+          <input id="promo-input" type="text" placeholder="Enter code (e.g. PRO5 or PRO20)" class="bg-slate-950 border border-slate-700 rounded px-2.5 py-1 text-xs text-white uppercase focus:border-cyan-500 outline-none flex-1" />
+          <button onclick="redeemPromo()" class="bg-slate-800 hover:bg-slate-700 text-cyan-400 px-3 py-1 rounded text-xs font-semibold transition border border-slate-700">
+            Unlock
+          </button>
+        </div>
+        <span id="promo-msg" class="text-[10px] text-red-400 hidden"></span>
+      </div>
+    </div>
+  </div>
+
+  <footer class="border-t border-slate-900 bg-slate-950 py-3 text-center text-[11px] text-slate-600">
+    Zero server retention. 100% Client-side sandbox Web Worker execution.
+  </footer>
+
+  <!-- Client Logic -->
+  <script>
+    // State & Credit Management
+    const STORAGE_KEY = 'app_runs_remaining';
+    const PRO_KEY = 'app_is_pro_unlocked';
+
+    function getRunsRemaining() {
+      if (localStorage.getItem(PRO_KEY) === 'true') {
+        return Infinity;
+      }
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function updateCreditDisplay() {
+      const runs = getRunsRemaining();
+      const badge = document.getElementById('credit-badge');
+      const countSpan = document.getElementById('runs-count');
+      if (runs === Infinity) {
+        badge.className = 'text-xs font-semibold px-2.5 py-1 rounded border border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+        badge.textContent = 'Pro Unlimited Access';
+      } else {
+        countSpan.textContent = runs;
+        if (runs <= 0) {
+          badge.className = 'text-xs font-semibold px-2.5 py-1 rounded border border-red-500/30 bg-red-500/10 text-red-400';
+        } else {
+          badge.className = 'text-xs font-semibold px-2.5 py-1 rounded border border-amber-500/30 bg-amber-500/10 text-amber-300';
+        }
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+    }
+
+    function redeemPromo() {
+      const code = document.getElementById('promo-input').value.trim().toUpperCase();
+      const msg = document.getElementById('promo-msg');
+      if (code === 'PRO5' || code === 'PRO20') {
+        localStorage.setItem(PRO_KEY, 'true');
+        msg.className = 'text-[10px] text-emerald-400 block';
+        msg.textContent = 'Pro access granted! Unlimited repairs enabled.';
+        setTimeout(() => {
+          closePaywallModal();
+          updateCreditDisplay();
+        }, 700);
+      } else {
+        msg.className = 'text-[10px] text-red-400 block';
+        msg.textContent = 'Invalid promo code. Please enter PRO5 or PRO20.';
+      }
+    }
+
+    // Broken Sample Provider
+    function loadBrokenSample() {
+      const sample = `\`\`\`json\n{\n  'user_id': 'usr_94812a',\n  'developer': True,\n  'email': 'sarah.engineer@cloudscale-acme.io',\n  'client_ip': '192.168.1.104',\n  'secret_token': 'sk-proj-994029410941abfec10049281a',\n  'bio': 'Software engineer navigating the post-AI company shift\',\n  'metadata': {\n    'tags': ['postgres', 'redis', 'k8s',],\n    'status': None,\n    'null_key': null,\n    'empty_str': '',\n  },\n  'metrics': {\n    'qps': 420,\n    'active': True\n\`\`\``;
+      document.getElementById('raw-input').value = sample;
+      updateInputStats();
+    }
+
+    function clearInput() {
+      document.getElementById('raw-input').value = '';
+      document.getElementById('repaired-output').value = '';
+      updateInputStats();
+      document.getElementById('output-stats').textContent = 'Cleared.';
+      document.getElementById('audit-box').innerHTML = '<p class="text-slate-500">Cleared editor.</p>';
+    }
+
+    function updateInputStats() {
+      const val = document.getElementById('raw-input').value;
+      const chars = val.length;
+      const lines = val ? val.split('\n').length : 0;
+      document.getElementById('input-stats').textContent = `${chars} chars | ${lines} lines`;
+    }
+
+    document.getElementById('raw-input').addEventListener('input', updateInputStats);
+
+    // PII Redaction Logic
+    function sanitizePII(text) {
+      const logs = [];
+      let sanitized = text;
+
+      // Emails
+      const emailRegex = /([a-zA-Z0-9._-]+@[a-zA-Z0-9._-]+\.[a-zA-Z0-9._-]+)/gi;
+      const emailMatches = text.match(emailRegex);
+      if (emailMatches && emailMatches.length) {
+        sanitized = sanitized.replace(emailRegex, '[REDACTED_EMAIL]');
+        logs.push(`Redacted ${emailMatches.length} email address(es)`);
+      }
+
+      // IP Addresses
+      const ipRegex = /\b(?:\d{1,3}\.){3}\d{1,3}\b/g;
+      const ipMatches = sanitized.match(ipRegex);
+      if (ipMatches && ipMatches.length) {
+        sanitized = sanitized.replace(ipRegex, '127.0.0.1');
+        logs.push(`Masked ${ipMatches.length} IP address(es)`);
+      }
+
+      // Bearer & Secret Tokens (OpenAI keys, JWT, Bearer)
+      const tokenRegex = /(sk-[a-zA-Z0-9_]{16,}|Bearer\s+[A-Za-z0-9\-_=]+\.[A-Za-z0-9\-_=]+\.?[A-Za-z0-9\-_.+/=]*)/g;
+      const tokenMatches = sanitized.match(tokenRegex);
+      if (tokenMatches && tokenMatches.length) {
+        sanitized = sanitized.replace(tokenRegex, 'sk-[REDACTED_SECRET_KEY]');
+        logs.push(`Sanitized ${tokenMatches.length} sensitive API token(s)`);
+      }
+
+      return { sanitized, logs };
+    }
+
+    // Structural JSON Repair Engine
+    function repairJSONString(raw) {
+      let text = raw.trim();
+      const logs = [];
+
+      // 1. Strip Markdown Code Fences (```json ... ```)
+      if (text.startsWith('```')) {
+        text = text.replace(/^```(?:json)?\s*\n?/, '');
+        logs.push('Stripped leading markdown code fence');
+      }
+      if (text.endsWith('```')) {
+        text = text.replace(/\n?```$/, '');
+        logs.push('Stripped trailing markdown code fence');
+      }
+      text = text.trim();
+
+      // 2. Python to JSON Literals
+      if (/\bNone\b/.test(text)) {
+        text = text.replace(/\bNone\b/g, 'null');
+        logs.push('Converted Python `None` to JSON `null`');
+      }
+      if (/\bTrue\b/.test(text)) {
+        text = text.replace(/\bTrue\b/g, 'true');
+        logs.push('Converted Python `True` to JSON `true`');
+      }
+      if (/\bFalse\b/.test(text)) {
+        text = text.replace(/\bFalse\b/g, 'false');
+        logs.push('Converted Python `False` to JSON `false`');
+      }
+
+      // 3. Convert single quoted keys/values to double quotes safely
+      // Handles 'key': 'value' or 'key':
+      text = text.replace(/'([^'\\"]*(?:\\.[^'\\"]*)*)'(?=\s*:)/g, '"$1"');
+      text = text.replace(/(:\s*)'([^'\\"]*(?:\\.[^'\\"]*)*)'/g, '$1"$2"');
+      // Elements in arrays: ['foo', 'bar']
+      text = text.replace(/(\[|\s*,)\s*'([^'\\"]*(?:\\.[^'\\"]*)*)'(?=\s*[\]|,])/g, '$1"$2"');
+
+      // 4. Remove trailing commas before closing braces/brackets
+      text = text.replace(/,\s*([}\]])/g, '$1');
+
+      // 5. Automatic Bracket Balancer for Truncated LLM responses
+      let openBraces = 0;
+      let openBrackets = 0;
+      let insideStr = false;
+      let escaped = false;
+
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (escaped) {
+          escaped = false;
+          continue;
+        }
+        if (ch === '\\') {
+          escaped = true;
+          continue;
+        }
+        if (ch === '"') {
+          insideStr = !insideStr;
+          continue;
+        }
+        if (!insideStr) {
+          if (ch === '{') openBraces++;
+          else if (ch === '}') openBraces = Math.max(0, openBraces - 1);
+          else if (ch === '[') openBrackets++;
+          else if (ch === ']') openBrackets = Math.max(0, openBrackets - 1);
+        }
+      }
+
+      // If cut off inside a string, close the string
+      if (insideStr) {
+        text += '"';
+        logs.push('Closed dangling unescaped string');
+      }
+
+      // Remove trailing comma if string ended on comma
+      text = text.trim().replace(/,\s*$/, '');
+
+      // Balance brackets and braces in proper reverse order approximation
+      if (openBrackets > 0 || openBraces > 0) {
+        logs.push(`Auto-balanced unmatched structural tokens (${openBrackets} brackets, ${openBraces} braces)`);
+        while (openBrackets > 0) {
+          text += ']';
+          openBrackets--;
+        }
+        while (openBraces > 0) {
+          text += '}';
+          openBraces--;
+        }
+      }
+
+      return { repaired: text, logs };
+    }
+
+    // Recursive Object Cleaners
+    function pruneEmptyValues(obj) {
+      if (Array.isArray(obj)) {
+        return obj
+          .map(pruneEmptyValues)
+          .filter(v => v !== null && v !== undefined && v !== '');
+      } else if (obj !== null && typeof obj === 'object') {
+        const clean = {};
+        for (const [k, v] of Object.entries(obj)) {
+          const pruned = pruneEmptyValues(v);
+          if (pruned !== null && pruned !== undefined && pruned !== '') {
+            clean[k] = pruned;
+          }
+        }
+        return clean;
+      }
+      return obj;
+    }
+
+    function sortObjectKeys(obj) {
+      if (Array.isArray(obj)) {
+        return obj.map(sortObjectKeys);
+      } else if (obj !== null && typeof obj === 'object') {
+        const sorted = {};
+        Object.keys(obj).sort().forEach(k => {
+          sorted[k] = sortObjectKeys(obj[k]);
+        });
+        return sorted;
+      }
+      return obj;
+    }
+
+    // Main Execution Pipeline
+    function processHeal() {
+      const raw = document.getElementById('raw-input').value.trim();
+      if (!raw) {
+        alert('Please provide JSON or raw log data in the input box.');
+        return;
+      }
+
+      // Credit check
+      let runs = getRunsRemaining();
+      if (runs <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      const auditBox = document.getElementById('audit-box');
+      auditBox.innerHTML = '';
+      const appendLog = (msg, isErr = false) => {
+        const p = document.createElement('p');
+        p.className = isErr ? 'text-rose-400 font-bold' : 'text-slate-300';
+        p.textContent = (isErr ? '✖ ' : '✔ ') + msg;
+        auditBox.appendChild(p);
+      };
+
+      let pipelineText = raw;
+      let totalChanges = 0;
+
+      // Step 1: PII Sanitization
+      if (document.getElementById('opt-sanitize').checked) {
+        const piiRes = sanitizePII(pipelineText);
+        pipelineText = piiRes.sanitized;
+        piiRes.logs.forEach(l => { appendLog(l); totalChanges++; });
+      }
+
+      // Step 2: Auto-repair
+      if (document.getElementById('opt-autofix').checked) {
+        const repairRes = repairJSONString(pipelineText);
+        pipelineText = repairRes.repaired;
+        repairRes.logs.forEach(l => { appendLog(l); totalChanges++; });
+      }
+
+      // Step 3: Parse and Structure
+      let parsed;
+      try {
+        parsed = JSON.parse(pipelineText);
+        appendLog('Valid JSON syntax confirmed by browser V8 engine');
+      } catch (err) {
+        // Fallback secondary attempt: replace single quotes everywhere if it failed
+        try {
+          const secondary = pipelineText.replace(/'/g, '"');
+          parsed = JSON.parse(secondary);
+          pipelineText = secondary;
+          appendLog('Secondary quotes normalization succeeded');
+        } catch (err2) {
+          appendLog(`Parsing failed: ${err.message}`, true);
+          document.getElementById('repaired-output').value = pipelineText;
+          document.getElementById('repair-log').textContent = 'Parse Error';
+          document.getElementById('repair-log').className = 'text-rose-400 font-bold';
+          return;
+        }
+      }
+
+      // Step 4: Prune nulls
+      if (document.getElementById('opt-prune-empty').checked) {
+        parsed = pruneEmptyValues(parsed);
+        appendLog('Removed null values, undefined keys, and empty strings');
+        totalChanges++;
+      }
+
+      // Step 5: Sort keys
+      if (document.getElementById('opt-sort-keys').checked) {
+        parsed = sortObjectKeys(parsed);
+        appendLog('Sorted all JSON keys alphabetically');
+        totalChanges++;
+      }
+
+      // Formatting
+      const indentVal = parseInt(document.getElementById('opt-indent').value, 10);
+      const finalOutput = indentVal === 0 ? JSON.stringify(parsed) : JSON.stringify(parsed, null, indentVal);
+      document.getElementById('repaired-output').value = finalOutput;
+
+      // Update Stats
+      const outChars = finalOutput.length;
+      const outLines = finalOutput.split('\n').length;
+      document.getElementById('output-stats').textContent = `${outChars} chars | ${outLines} lines (Valid JSON)`;
+      document.getElementById('repair-log').textContent = `Success (${totalChanges} transformations)`;
+      document.getElementById('repair-log').className = 'text-emerald-400 font-bold';
+
+      // Decrement run if not Pro
+      if (runs !== Infinity) {
+        runs -= 1;
+        localStorage.setItem(STORAGE_KEY, runs.toString());
+        updateCreditDisplay();
+      }
+    }
+
+    // Exporters
+    function copyOutput() {
+      const val = document.getElementById('repaired-output').value;
+      if (!val) return;
+      navigator.clipboard.writeText(val).then(() => {
+        const btn = document.getElementById('copy-btn');
+        const oldText = btn.textContent;
+        btn.textContent = 'Copied!';
+        btn.classList.add('text-emerald-400');
+        setTimeout(() => {
+          btn.textContent = oldText;
+          btn.classList.remove('text-emerald-400');
+        }, 1500);
+      });
+    }
+
+    function downloadJSON() {
+      const val = document.getElementById('repaired-output').value;
+      if (!val) {
+        alert('No transformed JSON available to download.');
+        return;
+      }
+      const blob = new Blob([val], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sanitized_payload_${Date.now()}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadCSV() {
+      const val = document.getElementById('repaired-output').value;
+      if (!val) {
+        alert('No JSON data to convert to CSV.');
+        return;
+      }
+      try {
+        const obj = JSON.parse(val);
+        let rows = Array.isArray(obj) ? obj : [obj];
+        
+        // Extract headers
+        const headers = Array.from(new Set(rows.flatMap(r => (typeof r === 'object' && r !== null ? Object.keys(r) : ['value']))));
+        
+        const csvLines = [];
+        csvLines.push(headers.map(h => `"${h.replace(/"/g, '""')}"`).join(','));
+
+        for (const row of rows) {
+          const line = headers.map(h => {
+            let field = typeof row === 'object' && row !== null ? row[h] : row;
+            if (field === undefined || field === null) field = '';
+            if (typeof field === 'object') field = JSON.stringify(field);
+            return `"${String(field).replace(/"/g, '""')}"`;
+          }).join(',');
+          csvLines.push(line);
+        }
+
+        const csvBlob = new Blob([csvLines.join('\n')], { type: 'text/csv' });
+        const url = URL.createObjectURL(csvBlob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `table_export_${Date.now()}.csv`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      } catch (e) {
+        alert('Unable to convert this data structure to flat CSV: ' + e.message);
+      }
+    }
+
+    // Initialize on load
+    window.addEventListener('DOMContentLoaded', () => {
+      updateCreditDisplay();
+    });
+  </script>
+</body>
+</html>

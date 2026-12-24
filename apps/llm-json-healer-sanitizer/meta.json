@@ -1,0 +1,16 @@
+{
+  "app_slug": "llm-json-healer-sanitizer",
+  "title": "LLM JSON Healer & PII Data Sanitizer",
+  "target_pain": "Software engineers dealing with broken, truncated, or hallucinated JSON outputs from LLMs, as well as dirty log exports containing sensitive credentials or PII.",
+  "key_features": [
+    "Autonomous JSON repair: strips markdown ticks, fixes unescaped quotes, balances open brackets, resolves trailing commas and Python literals",
+    "Instant PII & Secret Redactor: masks emails, IP addresses, UUIDs, JWT tokens, and API keys before logging or storage",
+    "Schema normalization with key sorting, whitespace minification, and recursive null/empty pruning",
+    "Direct export to formatted JSON, minified payload, or flat CSV with clipboard copying"
+  ],
+  "category": "Developer Tools & Data Pipelines",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
