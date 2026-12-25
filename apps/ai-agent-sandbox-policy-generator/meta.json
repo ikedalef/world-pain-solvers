@@ -1,0 +1,17 @@
+{
+  "app_slug": "ai-agent-sandbox-policy-generator",
+  "title": "AgentSafe - AI Agent Sandbox & Tool Boundary Hardener",
+  "target_pain": "Running LLM and autonomous AI agents safely without risking host compromise, data exfiltration, destructive shell operations, or unconstrained network access.",
+  "key_features": [
+    "Audits agent function-calling JSON schemas, OpenAPI tools, and shell command logs for critical security risks",
+    "Generates zero-trust Hardened Docker Sandbox configurations (read-only rootfs, non-root, dropped Linux capabilities, cgroups resource caps)",
+    "Synthesizes strict JSON Schema boundaries with regex validation constraints to prevent prompt injection parameter escapes",
+    "Creates secure environment variable isolation maps and network firewall egress allowlists",
+    "Instant download and copy of generated compose manifests, seccomp filters, and sanitized function schemas"
+  ],
+  "category": "Developer Tools & AI Security",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
