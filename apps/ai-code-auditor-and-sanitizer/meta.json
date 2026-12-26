@@ -1,0 +1,17 @@
+{
+  "app_slug": "ai-code-auditor-and-sanitizer",
+  "title": "CodeOrigin: AI Code Stylometry Auditor & Boilerplate Sanitizer",
+  "target_pain": "Tech leads, interviewers, and developers inundated with unverified AI-generated code (Ask HN: 'Can you tell human code from AI code?'). Manually identifying synthetic code smells, LLM hallmark comments, low-entropy variable patterns, and cleaning up verbose AI boilerplate takes hours.",
+  "key_features": [
+    "Algorithmic Shannon Entropy token scoring to identify synthetically uniform LLM identifier distributions",
+    "Deep heuristic detection for 40+ known LLM hallmarks (placeholder apologies, redundant echo comments, defensive null wrappers)",
+    "Instant Boilerplate Sanitizer: Strips LLM explanatory noise, normalizes comments, and outputs production-grade code",
+    "Line-by-line interactive issue inspector with severity scores and exact line references",
+    "Client-side zero-latency analysis with full export to file and instant clipboard copy"
+  ],
+  "category": "Developer Tools & Code Quality",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

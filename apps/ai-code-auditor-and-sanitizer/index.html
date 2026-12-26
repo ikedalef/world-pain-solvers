@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CodeOrigin | AI Code Stylometry Auditor & Sanitizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 50: '#eef2ff', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca' }
+          }
+        }
+      }
+    }
+  </script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+  <style>
+    textarea, pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0f172a; }
+    ::-webkit-scrollbar-thumb { background: #334155; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40 px-4 lg:px-8 py-3 flex items-center justify-between">
+    <div class="flex items-center space-x-3">
+      <div class="w-9 h-9 rounded-lg bg-indigo-600 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white font-bold text-lg">
+        <i class="fa-solid fa-microchip"></i>
+      </div>
+      <div>
+        <div class="flex items-center space-x-2">
+          <span class="font-black tracking-tight text-white text-base lg:text-lg">CodeOrigin</span>
+          <span class="text-[10px] uppercase font-bold tracking-wider px-2 py-0.5 rounded bg-indigo-950 text-indigo-400 border border-indigo-800">Stylometry v2.4</span>
+        </div>
+        <p class="text-xs text-slate-400 hidden sm:block">Real-time AI Code Smells, Entropy & Hallmark Sanitizer</p>
+      </div>
+    </div>
+
+    <div class="flex items-center space-x-3">
+      <!-- Credit Badge -->
+      <div id="creditBadge" class="flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span id="creditCountText" class="text-slate-300">Free Run: 1 left</span>
+      </div>
+      <button onclick="openPaywallModal()" class="text-xs font-semibold px-3 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-purple-600 hover:from-indigo-600 hover:to-purple-700 text-white transition shadow-sm">
+        Upgrade Pro
+      </button>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 lg:p-6 flex flex-col gap-6">
+    <!-- Header Context -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-slate-900 border border-slate-800 p-5 rounded-2xl">
+      <div>
+        <h1 class="text-xl font-bold text-white flex items-center gap-2">
+          <span>AI Code Pattern Detector & Boilerplate Sanitizer</span>
+        </h1>
+        <p class="text-sm text-slate-400 mt-1">
+          Paste code to calculate token Shannon entropy, flag LLM hallucinations & filler comments, and extract stripped production-ready code.
+        </p>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button onclick="loadSample('ai')" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg transition flex items-center gap-1.5">
+          <i class="fa-solid fa-robot text-indigo-400"></i> Load Synthetic AI Code
+        </button>
+        <button onclick="loadSample('human')" class="text-xs px-3 py-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 rounded-lg transition flex items-center gap-1.5">
+          <i class="fa-solid fa-user-check text-emerald-400"></i> Load Idiomatic Code
+        </button>
+        <button onclick="clearInput()" class="text-xs px-2.5 py-1.5 bg-slate-800/60 hover:bg-slate-700 border border-slate-700 text-slate-400 rounded-lg transition">
+          Clear
+        </button>
+      </div>
+    </section>
+
+    <!-- Split Editor & Results -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <!-- Left Column: Code Input & Config -->
+      <div class="lg:col-span-6 flex flex-col gap-4">
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-xl">
+          <div class="px-4 py-3 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex items-center space-x-2 text-xs font-semibold text-slate-400">
+              <i class="fa-solid fa-code text-indigo-400"></i>
+              <span>Source Code Input</span>
+            </div>
+            <div class="flex items-center space-x-2">
+              <select id="langSelect" class="bg-slate-800 text-slate-200 text-xs border border-slate-700 rounded px-2 py-1 focus:outline-none focus:border-indigo-500">
+                <option value="auto">Auto-Detect Language</option>
+                <option value="javascript">JavaScript / TypeScript</option>
+                <option value="python">Python</option>
+                <option value="golang">Go</option>
+                <option value="java">Java / C#</option>
+              </select>
+            </div>
+          </div>
+          
+          <div class="relative">
+            <textarea id="codeInput" class="w-full h-[430px] p-4 bg-slate-950 text-slate-100 text-xs leading-relaxed focus:outline-none resize-none" placeholder="Paste JS, TS, Python, Go, or Java code here..."></textarea>
+            <div id="inputStats" class="absolute bottom-2 right-4 text-[11px] text-slate-500 pointer-events-none">
+              0 lines | 0 bytes
+            </div>
+          </div>
+
+          <!-- Action Footer -->
+          <div class="p-4 bg-slate-900/90 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-center space-x-3 text-xs text-slate-400">
+              <label class="inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="cleanComments" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0 mr-1.5" />
+                Strip LLM Hallmarks
+              </label>
+              <label class="inline-flex items-center cursor-pointer">
+                <input type="checkbox" id="stripEcho" checked class="rounded bg-slate-800 border-slate-700 text-indigo-600 focus:ring-0 mr-1.5" />
+                Prune Echo Comments
+              </label>
+            </div>
+
+            <button id="runAuditBtn" onclick="executeAudit()" class="w-full sm:w-auto px-6 py-2.5 bg-indigo-600 hover:bg-indigo-500 active:bg-indigo-700 text-white font-semibold text-xs rounded-xl shadow-lg shadow-indigo-600/30 transition flex items-center justify-center space-x-2">
+              <i class="fa-solid fa-wand-magic-sparkles"></i>
+              <span>Analyze & Sanitize</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right Column: Stylometry Analysis & Sanitized Result -->
+      <div class="lg:col-span-6 flex flex-col gap-4">
+        <!-- Metrics Dashboard -->
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-xl flex flex-col">
+            <span class="text-[11px] text-slate-400 font-medium">AI Probability</span>
+            <div class="flex items-baseline space-x-1.5 mt-1">
+              <span id="aiProbScore" class="text-2xl font-black text-slate-200">--%</span>
+            </div>
+            <span id="aiProbBadge" class="text-[10px] mt-1 font-semibold text-slate-500">Waiting for input</span>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-xl flex flex-col">
+            <span class="text-[11px] text-slate-400 font-medium">Shannon Entropy</span>
+            <div class="flex items-baseline space-x-1.5 mt-1">
+              <span id="entropyScore" class="text-2xl font-black text-slate-200">--</span>
+              <span class="text-[10px] text-slate-500">bits/tok</span>
+            </div>
+            <span id="entropyBadge" class="text-[10px] mt-1 font-semibold text-slate-500">Lexical Variety</span>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-xl flex flex-col">
+            <span class="text-[11px] text-slate-400 font-medium">LLM Hallmarks</span>
+            <div class="flex items-baseline space-x-1.5 mt-1">
+              <span id="hallmarkCount" class="text-2xl font-black text-slate-200">--</span>
+              <span class="text-[10px] text-slate-500">markers</span>
+            </div>
+            <span id="hallmarkBadge" class="text-[10px] mt-1 font-semibold text-slate-500">Noise patterns</span>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 p-3.5 rounded-xl flex flex-col">
+            <span class="text-[11px] text-slate-400 font-medium">Noise Stripped</span>
+            <div class="flex items-baseline space-x-1.5 mt-1">
+              <span id="bytesSavedScore" class="text-2xl font-black text-emerald-400">--</span>
+              <span class="text-[10px] text-slate-500">bytes</span>
+            </div>
+            <span class="text-[10px] mt-1 font-semibold text-slate-500">Boilerplate reduced</span>
+          </div>
+        </div>
+
+        <!-- Output View Tabs -->
+        <div class="bg-slate-900 border border-slate-800 rounded-2xl overflow-hidden flex flex-col shadow-xl">
+          <div class="px-4 py-2.5 bg-slate-950/60 border-b border-slate-800 flex items-center justify-between">
+            <div class="flex space-x-1 bg-slate-800 p-0.5 rounded-lg">
+              <button id="tabCleanedBtn" onclick="switchTab('cleaned')" class="px-3 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white shadow-sm transition">
+                Cleaned Production Code
+              </button>
+              <button id="tabMarkersBtn" onclick="switchTab('markers')" class="px-3 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-slate-200 transition">
+                Detected Markers (<span id="markerTabCount">0</span>)
+              </button>
+            </div>
+            <div class="flex items-center space-x-2">
+              <button onclick="copyCleanedCode()" id="copyBtn" class="text-xs px-2.5 py-1 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-300 rounded transition flex items-center gap-1.5">
+                <i class="fa-regular fa-copy"></i> <span>Copy</span>
+              </button>
+              <button onclick="downloadCode()" id="downloadBtn" class="text-xs px-2.5 py-1 bg-indigo-950 hover:bg-indigo-900 border border-indigo-700 text-indigo-300 rounded transition flex items-center gap-1.5">
+                <i class="fa-solid fa-download"></i> <span>Export</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tab 1: Cleaned Code Output -->
+          <div id="tabCleanedContent" class="relative h-[340px] overflow-auto bg-slate-950 p-4 font-mono text-xs text-slate-200">
+            <pre id="outputCode" class="whitespace-pre">// Run the audit to inspect stylometry metrics & receive cleaned code.</pre>
+          </div>
+
+          <!-- Tab 2: Detected Markers List -->
+          <div id="tabMarkersContent" class="hidden h-[340px] overflow-y-auto p-4 bg-slate-950 text-xs space-y-3">
+            <div id="markersEmptyState" class="text-slate-500 text-center py-12">
+              No audit performed yet.
+            </div>
+            <div id="markersList" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-indigo-500/30 rounded-2xl max-w-md w-full p-6 shadow-2xl relative text-center">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+      <div class="w-12 h-12 bg-indigo-600/20 text-indigo-400 rounded-full flex items-center justify-center mx-auto mb-4 text-xl border border-indigo-500/30">
+        <i class="fa-solid fa-bolt"></i>
+      </div>
+      <h3 class="text-xl font-bold text-white">Upgrade to CodeOrigin Pro</h3>
+      <p class="text-sm text-slate-400 mt-2">
+        You've exhausted your free stylometry run. Continue sanitizing messy AI pull requests and detecting synthetic hallucinations with Pro.
+      </p>
+
+      <!-- Plan Options -->
+      <div class="mt-5 space-y-3 text-left">
+        <a href="" class="block p-3.5 rounded-xl border border-indigo-500 bg-indigo-950/40 hover:bg-indigo-900/50 transition relative group">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-white text-sm">$5 One-Time Access</span>
+            <span class="text-xs bg-indigo-600 text-white px-2 py-0.5 rounded font-bold uppercase tracking-wider">Best Value</span>
+          </div>
+          <p class="text-xs text-indigo-200/70 mt-1">Lifetime unlimited runs & sanitizations on this browser</p>
+        </a>
+
+        <a href="" class="block p-3.5 rounded-xl border border-slate-700 bg-slate-800/40 hover:bg-slate-800 transition">
+          <div class="flex justify-between items-center">
+            <span class="font-bold text-white text-sm">$9/month Pro Unlimited</span>
+            <span class="text-xs text-slate-400">Team subscription</span>
+          </div>
+          <p class="text-xs text-slate-400 mt-1">Priority stylometry updates & multi-file directory audits</p>
+        </a>
+      </div>
+
+      <!-- Promo code unlock bypass -->
+      <div class="mt-5 pt-4 border-t border-slate-800 text-left">
+        <label class="text-xs text-slate-400 block mb-1.5 font-medium">Have an activation code or coupon?</label>
+        <div class="flex space-x-2">
+          <input type="text" id="promoCodeInput" placeholder="e.g. PRO5 or PRO20" class="bg-slate-950 border border-slate-700 text-xs px-3 py-2 rounded-lg flex-1 text-white uppercase tracking-wider focus:outline-none focus:border-indigo-500" />
+          <button onclick="applyPromoCode()" class="px-3.5 py-2 bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs rounded-lg transition">
+            Unlock
+          </button>
+        </div>
+        <p id="promoMsg" class="text-[11px] mt-1.5 text-red-400 hidden"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-6 right-6 z-50 bg-slate-800 border border-indigo-500/50 text-white text-xs px-4 py-2.5 rounded-xl shadow-2xl transform translate-y-10 opacity-0 pointer-events-none transition duration-300 flex items-center space-x-2">
+    <i id="toastIcon" class="fa-solid fa-check text-emerald-400"></i>
+    <span id="toastMsg">Notification</span>
+  </div>
+
+  <script>
+    // Storage & Access Management
+    const RUNS_KEY = 'app_runs_remaining';
+    const UNLIMITED_KEY = 'app_unlimited_unlocked';
+
+    function initCredits() {
+      if (localStorage.getItem(UNLIMITED_KEY) === 'true') {
+        updateCreditUI(Infinity);
+        return;
+      }
+      if (localStorage.getItem(RUNS_KEY) === null) {
+        localStorage.setItem(RUNS_KEY, '1');
+      }
+      const current = parseInt(localStorage.getItem(RUNS_KEY), 10);
+      updateCreditUI(isNaN(current) ? 1 : current);
+    }
+
+    function updateCreditUI(count) {
+      const text = document.getElementById('creditCountText');
+      const badge = document.getElementById('creditBadge');
+      if (count === Infinity) {
+        text.textContent = 'Pro: Unlimited';
+        text.className = 'text-indigo-400 font-semibold';
+        badge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full bg-indigo-950/60 border border-indigo-700 text-xs font-medium';
+      } else {
+        text.textContent = `Free Run: ${count} left`;
+        if (count <= 0) {
+          text.className = 'text-red-400 font-semibold';
+          badge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full bg-red-950/40 border border-red-800 text-xs font-medium';
+        } else {
+          text.className = 'text-slate-300';
+          badge.className = 'flex items-center space-x-2 px-3 py-1.5 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium';
+        }
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function applyPromoCode() {
+      const val = document.getElementById('promoCodeInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMsg');
+      if (val === 'PRO5' || val === 'PRO20') {
+        localStorage.setItem(UNLIMITED_KEY, 'true');
+        updateCreditUI(Infinity);
+        msg.className = 'text-[11px] mt-1.5 text-emerald-400';
+        msg.textContent = 'Lifetime Pro unlocked successfully!';
+        msg.classList.remove('hidden');
+        setTimeout(() => {
+          closePaywallModal();
+          showToast('Pro Lifetime Access Activated!');
+        }, 1200);
+      } else {
+        msg.className = 'text-[11px] mt-1.5 text-red-400';
+        msg.textContent = 'Invalid promo code. Please enter PRO5 or PRO20.';
+        msg.classList.remove('hidden');
+      }
+    }
+
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const msg = document.getElementById('toastMsg');
+      const icon = document.getElementById('toastIcon');
+      msg.textContent = message;
+      icon.className = isError ? 'fa-solid fa-triangle-exclamation text-red-400' : 'fa-solid fa-check text-emerald-400';
+      toast.classList.remove('translate-y-10', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-10', 'opacity-0');
+      }, 3000);
+    }
+
+    // Input dynamic byte counter
+    document.getElementById('codeInput').addEventListener('input', (e) => {
+      const val = e.target.value;
+      const lines = val ? val.split('\n').length : 0;
+      const bytes = new Blob([val]).size;
+      document.getElementById('inputStats').textContent = `${lines} lines | ${bytes} bytes`;
+    });
+
+    function clearInput() {
+      document.getElementById('codeInput').value = '';
+      document.getElementById('inputStats').textContent = '0 lines | 0 bytes';
+    }
+
+    // Pre-loaded realistic benchmark samples
+    const SAMPLES = {
+      ai: `/**\n * Helper function to validate user payload\n * In a real application, you would configure an external auth provider.\n * @param {Object} userData The user data\n * @returns {Boolean} true if valid\n */\nfunction validateUserPayload(userData) {\n    // Check if userData is null or undefined\n    if (userData === null || userData === undefined) {\n        return false;\n    }\n\n    // Ensure email exists and is valid\n    if (!userData.email || typeof userData.email !== 'string') {\n        return false;\n    }\n\n    // Fallback implementation for username validation\n    if (!userData.username || typeof userData.username !== 'string') {\n        return false;\n    }\n\n    // TODO: Replace with your actual database call\n    // Return true if all validations pass\n    return true;\n}\n\n// Example usage:\nconst mockUser = { username: "alice", email: "alice@example.com" };\nconst isValid = validateUserPayload(mockUser);\nconsole.log("User is valid:", isValid);`, 
+      human: `export function validateUser(u) {\n  if (!u?.email || !u?.username) return false;\n  return typeof u.email === 'string' && typeof u.username === 'string' && u.email.includes('@');\n}`
+    };
+
+    function loadSample(type) {
+      const val = SAMPLES[type] || '';
+      const el = document.getElementById('codeInput');
+      el.value = val;
+      const lines = val.split('\n').length;
+      const bytes = new Blob([val]).size;
+      document.getElementById('inputStats').textContent = `${lines} lines | ${bytes} bytes`;
+      showToast(`Loaded ${type === 'ai' ? 'Synthetic AI' : 'Idiomatic Human'} code sample.`);
+    }
+
+    // Hallmarked AI Patterns Library
+    const LLM_HALLMARKS = [
+      { regex: /\/\/\s*In a (real|production) (world|application|environment|scenario)[^\n]*/gi, label: 'LLM Hedging Disclaimer', weight: 22 },
+      { regex: /\/\/\s*TODO:?\s*(replace with|replace this with your actual|add your)[^\n]*/gi, label: 'LLM Generic Replacement Flag', weight: 18 },
+      { regex: /\/\/\s*Fallback implementation[^\n]*/gi, label: 'LLM Synthetic Fallback Stub', weight: 15 },
+      { regex: /\/\/\s*Example usage:?[^\n]*/gi, label: 'LLM Conversational Example Trailer', weight: 14 },
+      { regex: /\/\/\s*Helper function to [^\n]*/gi, label: 'Over-explanatory Echo Comment', weight: 12 },
+      { regex: /\/\/\s*Check if .* (is null or undefined|is valid|exists)[^\n]*/gi, label: 'Self-Evident Echo Guard Comment', weight: 14 },
+      { regex: /\/\/\s*Return .* if all .* pass[^\n]*/gi, label: 'Redundant Return Explainer', weight: 10 },
+      { regex: /\/\/\s*Ensure .* exists and is [^\n]*/gi, label: 'Verbalized Type Guard Comment', weight: 12 },
+      { regex: /\/\/\s*Note: ensure you have (installed|configured)[^\n]*/gi, label: 'LLM Chat Companion Note', weight: 16 },
+      { regex: /\/\*\*\s*\n\s*\*\s*Helper function[^\*]*\*\//gi, label: 'Verbose AI JSDoc Stubs', weight: 15 }
+    ];
+
+    // Core Stylometry & Transformation Engine
+    function executeAudit() {
+      const code = document.getElementById('codeInput').value;
+      if (!code.trim()) {
+        showToast('Please paste or write code first!', true);
+        return;
+      }
+
+      // Credit verification
+      const isUnlimited = localStorage.getItem(UNLIMITED_KEY) === 'true';
+      let runs = parseInt(localStorage.getItem(RUNS_KEY) || '1', 10);
+
+      if (!isUnlimited) {
+        if (runs <= 0) {
+          openPaywallModal();
+          return;
+        }
+        runs -= 1;
+        localStorage.setItem(RUNS_KEY, runs.toString());
+        updateCreditUI(runs);
+      }
+
+      const stripCommentsCheck = document.getElementById('cleanComments').checked;
+      const stripEchoCheck = document.getElementById('stripEcho').checked;
+
+      const lines = code.split('\n');
+      const detectedMarkers = [];
+      let totalHallmarkScore = 0;
+
+      // 1. Identify LLM Hallmarks with Line tracking
+      lines.forEach((lineText, idx) => {
+        LLM_HALLMARKS.forEach(hm => {
+          const regex = new RegExp(hm.regex.source, 'i');
+          if (regex.test(lineText)) {
+            detectedMarkers.push({
+              line: idx + 1,
+              content: lineText.trim(),
+              label: hm.label,
+              weight: hm.weight
+            });
+            totalHallmarkScore += hm.weight;
+          }
+        });
+      });
+
+      // 2. Calculate Shannon Entropy on code tokens
+      // Tokenize identifiers and keywords
+      const tokens = code.match(/[A-Za-z_$][A-Za-z0-9_$]*/g) || [];
+      let entropy = 0;
+      if (tokens.length > 0) {
+        const freqs = {};
+        tokens.forEach(t => { freqs[t] = (freqs[t] || 0) + 1; });
+        const totalTokens = tokens.length;
+        Object.values(freqs).forEach(count => {
+          const p = count / totalTokens;
+          entropy -= p * Math.log2(p);
+        });
+      }
+      const roundedEntropy = Math.round(entropy * 100) / 100;
+
+      // 3. Comment-to-Code Ratio
+      const commentLines = lines.filter(l => {
+        const t = l.trim();
+        return t.startsWith('//') || t.startsWith('/*') || t.startsWith('*');
+      }).length;
+      const commentRatio = lines.length > 0 ? (commentLines / lines.length) : 0;
+
+      // 4. Synthesize AI Probability Index
+      // AI code typically has: high comment-to-code ratio (>0.3), lower/uniform entropy, and hallmarks
+      let aiProbability = 0;
+      if (totalHallmarkScore > 0) {
+        aiProbability += Math.min(65, totalHallmarkScore * 1.5);
+      }
+      if (commentRatio > 0.28) {
+        aiProbability += Math.min(25, (commentRatio - 0.28) * 80);
+      }
+      // Code with unnaturally low token entropy
+      if (tokens.length > 30 && roundedEntropy < 4.2) {
+        aiProbability += 15;
+      } else if (roundedEntropy > 5.8) {
+        aiProbability = Math.max(0, aiProbability - 15);
+      }
+      aiProbability = Math.min(99, Math.max(5, Math.round(aiProbability)));
+
+      // Update Metrics UI
+      const aiProbEl = document.getElementById('aiProbScore');
+      const aiBadgeEl = document.getElementById('aiProbBadge');
+      aiProbEl.textContent = `${aiProbability}%`;
+
+      if (aiProbability >= 70) {
+        aiProbEl.className = 'text-2xl font-black text-rose-400';
+        aiBadgeEl.textContent = 'High AI Likelihood';
+        aiBadgeEl.className = 'text-[10px] mt-1 font-semibold text-rose-400';
+      } else if (aiProbability >= 40) {
+        aiProbEl.className = 'text-2xl font-black text-amber-400';
+        aiBadgeEl.textContent = 'Mixed / Assisted';
+        aiBadgeEl.className = 'text-[10px] mt-1 font-semibold text-amber-400';
+      } else {
+        aiProbEl.className = 'text-2xl font-black text-emerald-400';
+        aiBadgeEl.textContent = 'Likely Human Idiomatic';
+        aiBadgeEl.className = 'text-[10px] mt-1 font-semibold text-emerald-400';
+      }
+
+      document.getElementById('entropyScore').textContent = roundedEntropy.toFixed(2);
+      document.getElementById('entropyBadge').textContent = roundedEntropy < 4.5 ? 'Repetitive / Uniform' : 'High Lexical Depth';
+      document.getElementById('hallmarkCount').textContent = detectedMarkers.length.toString();
+      document.getElementById('hallmarkBadge').textContent = detectedMarkers.length > 0 ? 'Synthetic noise found' : 'No hallmarks';
+
+      // 5. Sanitize Code
+      let cleanedCode = code;
+      if (stripCommentsCheck) {
+        LLM_HALLMARKS.forEach(hm => {
+          cleanedCode = cleanedCode.replace(hm.regex, '');
+        });
+      }
+
+      if (stripEchoCheck) {
+        // Strip obvious echo comments: // funcName, // check condition, etc.
+        cleanedCode = cleanedCode.replace(/^\s*\/\/\s*(Return|Ensure|Check|Set|Initialize|Create)\b[^\n]*$/gmi, '');
+        // Remove empty multi-line comments left over
+        cleanedCode = cleanedCode.replace(/\/\*\*\s*\*\/\n?/g, '');
+      }
+
+      // Clean up consecutive blank lines
+      cleanedCode = cleanedCode.replace(/\n{3,}/g, '\n\n').trim();
+
+      const origBytes = new Blob([code]).size;
+      const cleanedBytes = new Blob([cleanedCode]).size;
+      const bytesSaved = Math.max(0, origBytes - cleanedBytes);
+      document.getElementById('bytesSavedScore').textContent = bytesSaved.toString();
+
+      // Render Output
+      document.getElementById('outputCode').textContent = cleanedCode || '// All comments removed or empty output.';
+
+      // Render Markers Tab
+      document.getElementById('markerTabCount').textContent = detectedMarkers.length.toString();
+      const markerListEl = document.getElementById('markersList');
+      markerListEl.innerHTML = '';
+
+      if (detectedMarkers.length === 0) {
+        document.getElementById('markersEmptyState').textContent = 'No LLM hallmarks or echo patterns detected in this code.';
+        document.getElementById('markersEmptyState').classList.remove('hidden');
+      } else {
+        document.getElementById('markersEmptyState').classList.add('hidden');
+        detectedMarkers.forEach(m => {
+          const item = document.createElement('div');
+          item.className = 'p-2.5 rounded-lg bg-slate-900 border border-slate-800 flex items-start justify-between gap-3';
+          item.innerHTML = `
+            <div>
+              <div class="flex items-center space-x-2">
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-950 text-amber-400 border border-amber-800">Line ${m.line}</span>
+                <span class="font-medium text-slate-200 text-xs">${escapeHtml(m.label)}</span>
+              </div>
+              <p class="mt-1 text-[11px] text-slate-400 font-mono truncate max-w-sm sm:max-w-md">${escapeHtml(m.content)}</p>
+            </div>
+            <span class="text-[10px] text-rose-400 font-semibold">+${m.weight} AI Risk</span>
+          `;
+          markerListEl.appendChild(item);
+        });
+      }
+
+      showToast('Stylometry audit & sanitization complete!');
+    }
+
+    function switchTab(tab) {
+      const cleanedTab = document.getElementById('tabCleanedContent');
+      const markersTab = document.getElementById('tabMarkersContent');
+      const btnCleaned = document.getElementById('tabCleanedBtn');
+      const btnMarkers = document.getElementById('tabMarkersBtn');
+
+      if (tab === 'cleaned') {
+        cleanedTab.classList.remove('hidden');
+        markersTab.classList.add('hidden');
+        btnCleaned.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white shadow-sm transition';
+        btnMarkers.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-slate-200 transition';
+      } else {
+        markersTab.classList.remove('hidden');
+        cleanedTab.classList.add('hidden');
+        btnMarkers.className = 'px-3 py-1 text-xs font-semibold rounded-md bg-indigo-600 text-white shadow-sm transition';
+        btnCleaned.className = 'px-3 py-1 text-xs font-semibold rounded-md text-slate-400 hover:text-slate-200 transition';
+      }
+    }
+
+    function copyCleanedCode() {
+      const text = document.getElementById('outputCode').textContent;
+      if (!text || text.startsWith('// Run the audit')) {
+        showToast('Nothing to copy yet. Run audit first.', true);
+        return;
+      }
+      navigator.clipboard.writeText(text).then(() => {
+        showToast('Cleaned code copied to clipboard!');
+      }).catch(() => {
+        showToast('Failed to copy', true);
+      });
+    }
+
+    function downloadCode() {
+      const text = document.getElementById('outputCode').textContent;
+      if (!text || text.startsWith('// Run the audit')) {
+        showToast('Nothing to download. Run audit first.', true);
+        return;
+      }
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'cleaned_production_code.txt';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('Cleaned code downloaded.');
+    }
+
+    function escapeHtml(str) {
+      return (str || '').replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'
+      }[m]));
+    }
+
+    // Boot
+    window.addEventListener('DOMContentLoaded', () => {
+      initCredits();
+    });
+  </script>
+</body>
+</html>
