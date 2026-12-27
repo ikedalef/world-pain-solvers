@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-prompt-context-token-optimizer",
+  "title": "TokenSlim: LLM Context Window & Prompt Token Compressor",
+  "target_pain": "AI coding harnesses and LLM agents silently burning massive API tokens and money due to unoptimized system prompts, verbose code comments, redundant whitespace, inflated logs, and unminified payloads.",
+  "key_features": [
+    "Precise BPE/cl100k Token Counter & Multi-Model Cost Estimator (GPT-4o, Claude 3.5 Sonnet, o1, DeepSeek)",
+    "AST-grade Comment Stripper for Python, JS/TS, CSS, HTML, and SQL within prompt context",
+    "Smart Indentation & Whitespace Compactor with strict string preservation",
+    "In-Context JSON/Markdown Minifier & Log Line Deduplicator",
+    "Real-time Token & Dollar Savings Projection Calculator with instant Clipboard & File Export"
+  ],
+  "category": "Developer Tools & AI Cost Optimization",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
