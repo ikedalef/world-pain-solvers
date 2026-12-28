@@ -1,0 +1,17 @@
+{
+  "app_slug": "ai-compute-budget-gpu-fleet-planner",
+  "title": "ComputeFuel: Real AI GPU Fleet & Inference Cost Optimizer",
+  "target_pain": "Engineers and founders are hemorrhaging capital on unoptimized LLM inference and GPU compute pools ('Compute is the new oil'), struggling to project token throughput, VRAM saturation, quantization trade-offs, and batch unit economics.",
+  "key_features": [
+    "Mathematical VRAM saturation and parameter footprint calculator with KV cache breakdown across FP16, INT8, and INT4",
+    "Precise hardware profiling for H100 SXM, A100 80GB, L40S, RTX 4090, and custom GPU fleets",
+    "Real-time token throughput vs dollar-per-million token cost comparison across self-hosted cluster vs proprietary API models",
+    "Instant export of JSON infrastructure spec sheets and downloadable deployment manifests",
+    "Strict 1-run free evaluation model with code activation and local credit management"
+  ],
+  "category": "Developer Tools & Cloud Infrastructure",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

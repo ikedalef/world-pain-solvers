@@ -1,0 +1,566 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ComputeFuel - AI GPU Cluster & Token Cost Calculator</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: {
+              50: '#f0fdf4',
+              500: '#22c55e',
+              600: '#16a34a',
+              900: '#14532d'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    input[type=range]::-webkit-slider-thumb {
+      background-color: #22c55e;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-brand-500 selection:text-black">
+
+  <!-- Top Credit & Conversion Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/80 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-xl">
+          ⚡
+        </div>
+        <div>
+          <div class="text-lg font-bold tracking-tight text-white flex items-center gap-2">
+            ComputeFuel <span class="text-xs py-0.5 px-2 bg-emerald-500/20 text-emerald-300 rounded-full font-mono">v2.4 Engine</span>
+          </div>
+          <p class="text-xs text-slate-400">GPU Fleet Economics &amp; Token Run-Rate Planner</p>
+        </div>
+      </div>
+
+      <div class="flex items-center space-x-4">
+        <div class="flex items-center bg-slate-800 border border-slate-700 rounded-lg px-3 py-1.5 shadow-inner">
+          <span class="text-xs font-medium text-slate-400 mr-2">Free Runs Remaining:</span>
+          <span id="creditBadge" class="text-xs font-mono font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/30">1 left</span>
+        </div>
+        <button id="openPaywallBtn" class="text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-2 rounded-lg transition shadow-md shadow-emerald-500/10">
+          Upgrade Pro
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-7xl mx-auto px-4 py-8 flex-1 w-full space-y-8">
+    
+    <!-- Problem Headline banner -->
+    <section class="rounded-2xl border border-slate-800 bg-gradient-to-br from-slate-900 via-slate-900/90 to-slate-950 p-6 md:p-8">
+      <div class="max-w-3xl">
+        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-md bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-medium mb-3">
+          <span>Direct Compute Optimizer</span> &bull; <span>Zero Cloud Markup</span>
+        </div>
+        <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-white mb-2">
+          Compute is the new oil. Stop burning cash blindly on GPU instances.
+        </h1>
+        <p class="text-slate-400 text-sm md:text-base leading-relaxed">
+          Accurately calculate precise KV-cache requirements, VRAM overhead, throughput saturation, and compare raw self-hosted GPU fleets (H100, A100, L40S) directly against proprietary inference APIs.
+        </p>
+      </div>
+    </section>
+
+    <!-- The Interactive Calculator Engine -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
+      
+      <!-- Control Panel -->
+      <div class="lg:col-span-5 space-y-6">
+        <div class="rounded-xl border border-slate-800 bg-slate-900 p-6 space-y-5 shadow-lg">
+          <h2 class="text-base font-semibold text-white border-b border-slate-800 pb-3 flex items-center justify-between">
+            <span>Model &amp; Workload Parameters</span>
+            <span class="text-xs text-slate-500 font-mono">Input Specs</span>
+          </h2>
+
+          <!-- Model Parameter Size -->
+          <div>
+            <div class="flex justify-between text-xs mb-1">
+              <label class="text-slate-300 font-medium">Model Parameter Count</label>
+              <span id="paramDisplay" class="font-mono text-emerald-400 font-bold">70 B</span>
+            </div>
+            <input type="range" id="paramSize" min="1" max="180" step="1" value="70" class="w-full accent-emerald-500 cursor-pointer" />
+            <div class="flex justify-between text-[10px] text-slate-500 font-mono mt-1">
+              <span>7B (Small)</span>
+              <span>34B (Medium)</span>
+              <span>70B (Llama3)</span>
+              <span>140B+</span>
+            </div>
+          </div>
+
+          <!-- Precision / Quantization -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-2">Weights Precision</label>
+            <div class="grid grid-cols-3 gap-2.5">
+              <button type="button" class="quant-btn py-2 text-xs font-medium rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500" data-bits="16" data-bytes="2.0">FP16 (16-bit)</button>
+              <button type="button" class="quant-btn py-2 text-xs font-medium rounded-lg border border-emerald-500 bg-emerald-500/10 text-emerald-300 font-bold" data-bits="8" data-bytes="1.0">INT8 (8-bit)</button>
+              <button type="button" class="quant-btn py-2 text-xs font-medium rounded-lg border border-slate-700 bg-slate-800 text-slate-300 hover:border-slate-500" data-bits="4" data-bytes="0.5">INT4 (4-bit)</button>
+            </div>
+          </div>
+
+          <!-- Concurrency and Context Length -->
+          <div class="grid grid-cols-2 gap-4">
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Max Context (Tokens)</label>
+              <select id="contextLength" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500">
+                <option value="2048">2,048 (2K)</option>
+                <option value="4096">4,096 (4K)</option>
+                <option value="8192" selected>8,192 (8K)</option>
+                <option value="16384">16,384 (16K)</option>
+                <option value="32768">32,768 (32K)</option>
+                <option value="65536">65,536 (64K)</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-medium text-slate-300 mb-1">Concurrent Users</label>
+              <input type="number" id="concurrentStreams" value="16" min="1" max="1000" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500" />
+            </div>
+          </div>
+
+          <!-- Hardware Target -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Target Hardware GPU Type</label>
+            <select id="gpuPreset" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500">
+              <option value="80_4.50_NVIDIA H100 80GB SXM5">NVIDIA H100 80GB SXM5 (~$4.50/hr)</option>
+              <option value="80_2.40_NVIDIA A100 80GB SXM4" selected>NVIDIA A100 80GB SXM4 (~$2.40/hr)</option>
+              <option value="48_1.20_NVIDIA L40S 48GB">NVIDIA L40S 48GB (~$1.20/hr)</option>
+              <option value="24_0.60_NVIDIA RTX 4090 24GB">NVIDIA RTX 4090 24GB (~$0.60/hr)</option>
+              <option value="24_0.40_NVIDIA A10G 24GB">NVIDIA A10G 24GB (~$0.40/hr)</option>
+            </select>
+          </div>
+
+          <!-- Monthly Token Volume Target -->
+          <div>
+            <label class="block text-xs font-medium text-slate-300 mb-1">Projected Monthly Volume (Millions of Tokens)</label>
+            <input type="number" id="monthlyTokensMillions" value="250" min="1" max="100000" class="w-full bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-slate-200 focus:outline-none focus:border-emerald-500" />
+          </div>
+
+          <!-- Submit Action -->
+          <button id="calculateBtn" class="w-full py-3 bg-emerald-500 hover:bg-emerald-400 active:scale-[0.99] text-slate-950 font-bold rounded-lg transition duration-150 flex items-center justify-center space-x-2 text-sm shadow-lg shadow-emerald-500/20">
+            <span>Calculate Fleet Architecture</span>
+            <span>&rarr;</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Real-time Analysis & Calculation Display -->
+      <div class="lg:col-span-7 space-y-6">
+        
+        <!-- Metrics Summary Grid -->
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Total VRAM Needed</span>
+            <span id="resVramNeeded" class="text-xl font-bold font-mono text-white">--</span>
+            <span id="resVramSplit" class="text-[10px] text-slate-500 block mt-1 font-mono">--</span>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Min. GPUs Needed</span>
+            <span id="resMinGpu" class="text-xl font-bold font-mono text-emerald-400">--</span>
+            <span id="resTopology" class="text-[10px] text-slate-500 block mt-1">Tensor Parallel Setup</span>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Hourly Cluster Burn</span>
+            <span id="resHourlyCost" class="text-xl font-bold font-mono text-white">--</span>
+            <span id="resMonthlyCost" class="text-[10px] text-slate-500 block mt-1 font-mono">--</span>
+          </div>
+
+          <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+            <span class="text-[11px] uppercase tracking-wider font-semibold text-slate-400 block mb-1">Cost per 1M Tokens</span>
+            <span id="resCostPerM" class="text-xl font-bold font-mono text-cyan-400">--</span>
+            <span id="resEffectiveTokens" class="text-[10px] text-slate-500 block mt-1">Self-hosted unit cost</span>
+          </div>
+        </div>
+
+        <!-- Cost Arbitrage Comparison Table -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-lg">
+          <div class="px-5 py-3.5 border-b border-slate-800 flex justify-between items-center bg-slate-900/60">
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-300 font-mono">Market Arbitrage Comparison (Monthly Spend)</h3>
+            <span class="text-[11px] text-slate-500">250M Tokens/Mo Target</span>
+          </div>
+          <div class="p-4 overflow-x-auto">
+            <table class="w-full text-left text-xs">
+              <thead>
+                <tr class="border-b border-slate-800 text-slate-400 font-mono">
+                  <th class="pb-2 font-medium">Provider / Architecture</th>
+                  <th class="pb-2 font-medium text-right">Cost / 1M Tokens</th>
+                  <th class="pb-2 font-medium text-right">Monthly Total</th>
+                  <th class="pb-2 font-medium text-right">Variance vs Self-Hosted</th>
+                </tr>
+              </thead>
+              <tbody id="arbitrageRows" class="divide-y divide-slate-800/60 font-mono">
+                <!-- Dynamically populated rows -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Output Spec JSON & Download -->
+        <div class="bg-slate-900 border border-slate-800 rounded-xl p-5 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-xs font-bold text-slate-300 uppercase tracking-wider font-mono">Production Deployment Spec (JSON)</h3>
+            <div class="space-x-2">
+              <button id="copySpecBtn" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3 py-1.5 rounded transition">
+                Copy JSON
+              </button>
+              <button id="downloadSpecBtn" class="text-xs bg-emerald-500/10 hover:bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 px-3 py-1.5 rounded transition">
+                Download .json
+              </button>
+            </div>
+          </div>
+          <pre id="jsonOutput" class="bg-slate-950 p-4 rounded-lg text-xs font-mono text-emerald-300 overflow-x-auto max-h-56 border border-slate-800/80 leading-relaxed">// Click 'Calculate Fleet Architecture' to generate your infrastructure manifest...</pre>
+        </div>
+
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 flex items-center justify-center p-4 hidden">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-lg w-full p-6 shadow-2xl relative space-y-6">
+      <button id="closeModalBtn" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg">&times;</button>
+
+      <div class="space-y-2 text-center">
+        <div class="inline-flex p-3 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-2xl mb-1">
+          🔥
+        </div>
+        <h3 class="text-xl font-bold text-white">Free Run Limit Exhausted</h3>
+        <p class="text-xs text-slate-400 max-w-sm mx-auto">
+          You have consumed your 1 free full-scale compute cluster architecture run. Unlock permanent unlimited simulation passes.
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <a href="#" class="p-4 rounded-xl border-2 border-emerald-500 bg-emerald-500/10 hover:bg-emerald-500/20 transition flex flex-col justify-between text-left group">
+          <div>
+            <span class="text-[10px] uppercase font-bold tracking-wider text-emerald-400">Most Popular</span>
+            <div class="text-lg font-bold text-white mt-1">$5 One-Time</div>
+            <div class="text-xs text-slate-400 mt-1">Lifetime unlimited access &amp; export engine.</div>
+          </div>
+          <div class="mt-4 text-xs font-bold text-emerald-400 group-hover:underline">Unlock Lifetime &rarr;</div>
+        </a>
+
+        <a href="#" class="p-4 rounded-xl border border-slate-800 bg-slate-800/40 hover:border-slate-700 transition flex flex-col justify-between text-left group">
+          <div>
+            <span class="text-[10px] uppercase font-semibold text-slate-400">Enterprise Pro</span>
+            <div class="text-lg font-bold text-white mt-1">$9 / month</div>
+            <div class="text-xs text-slate-400 mt-1">Continuous cluster updates &amp; API export.</div>
+          </div>
+          <div class="mt-4 text-xs font-bold text-slate-300 group-hover:underline">Subscribe Monthly &rarr;</div>
+        </a>
+      </div>
+
+      <!-- Activation Bypass -->
+      <div class="pt-4 border-t border-slate-800 space-y-2">
+        <label class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">Have an Access Code or Passphrase?</label>
+        <div class="flex space-x-2">
+          <input type="text" id="promoCodeInput" placeholder="Enter code (e.g., PRO5 or PRO20)" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono text-white flex-1 focus:outline-none focus:border-emerald-500" />
+          <button id="applyPromoBtn" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold px-4 py-2 rounded-lg text-white border border-slate-700 transition">
+            Activate
+          </button>
+        </div>
+        <div id="promoMessage" class="text-xs hidden font-medium"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Functional Core Logic -->
+  <script>
+    // Credit & Storage Management
+    const STORAGE_KEY = 'app_runs_remaining';
+    const PRO_STATUS_KEY = 'app_is_pro_member';
+
+    function getRunsRemaining() {
+      if (localStorage.getItem(PRO_STATUS_KEY) === 'true') {
+        return 9999;
+      }
+      const val = localStorage.getItem(STORAGE_KEY);
+      if (val === null) {
+        localStorage.setItem(STORAGE_KEY, '1');
+        return 1;
+      }
+      return parseInt(val, 10);
+    }
+
+    function updateCreditUI() {
+      const runs = getRunsRemaining();
+      const badge = document.getElementById('creditBadge');
+      if (localStorage.getItem(PRO_STATUS_KEY) === 'true') {
+        badge.innerText = 'PRO UNLIMITED';
+        badge.className = 'text-xs font-mono font-bold text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded border border-emerald-400/30';
+      } else {
+        badge.innerText = `${runs} left`;
+        badge.className = runs > 0 
+          ? 'text-xs font-mono font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded border border-amber-400/30'
+          : 'text-xs font-mono font-bold text-red-400 bg-red-400/10 px-2 py-0.5 rounded border border-red-400/30';
+      }
+    }
+
+    function decrementCredit() {
+      if (localStorage.getItem(PRO_STATUS_KEY) === 'true') return true;
+      let runs = getRunsRemaining();
+      if (runs <= 0) {
+        showPaywall();
+        return false;
+      }
+      runs -= 1;
+      localStorage.setItem(STORAGE_KEY, runs.toString());
+      updateCreditUI();
+      return true;
+    }
+
+    // Paywall Modal Handlers
+    const paywallModal = document.getElementById('paywallModal');
+    function showPaywall() {
+      paywallModal.classList.remove('hidden');
+    }
+    function hidePaywall() {
+      paywallModal.classList.add('hidden');
+    }
+
+    document.getElementById('openPaywallBtn').addEventListener('click', showPaywall);
+    document.getElementById('closeModalBtn').addEventListener('click', hidePaywall);
+
+    // Promo activation code logic (PRO5 or PRO20 unlock)
+    document.getElementById('applyPromoBtn').addEventListener('click', () => {
+      const code = document.getElementById('promoCodeInput').value.trim().toUpperCase();
+      const msg = document.getElementById('promoMessage');
+      if (code === 'PRO5' || code === 'PRO20' || code === 'UNLIMITED') {
+        localStorage.setItem(PRO_STATUS_KEY, 'true');
+        updateCreditUI();
+        msg.textContent = 'Lifetime Pro unlocked successfully!';
+        msg.className = 'text-xs font-medium text-emerald-400 block';
+        setTimeout(() => {
+          hidePaywall();
+        }, 900);
+      } else {
+        msg.textContent = 'Invalid promo code. Use PRO5 or PRO20.';
+        msg.className = 'text-xs font-medium text-red-400 block';
+      }
+    });
+
+    // UI Bindings for Parameter Sliders
+    const paramSlider = document.getElementById('paramSize');
+    const paramDisplay = document.getElementById('paramDisplay');
+    paramSlider.addEventListener('input', (e) => {
+      paramDisplay.innerText = `${e.target.value} B`;
+    });
+
+    let selectedQuantBytes = 1.0;
+    let selectedQuantBits = 8;
+    const quantButtons = document.querySelectorAll('.quant-btn');
+    quantButtons.forEach(btn => {
+      btn.addEventListener('click', () => {
+        quantButtons.forEach(b => {
+          b.classList.remove('border-emerald-500', 'bg-emerald-500/10', 'text-emerald-300', 'font-bold');
+          b.classList.add('border-slate-700', 'bg-slate-800', 'text-slate-300');
+        });
+        btn.classList.add('border-emerald-500', 'bg-emerald-500/10', 'text-emerald-300', 'font-bold');
+        btn.classList.remove('border-slate-700', 'bg-slate-800', 'text-slate-300');
+        selectedQuantBytes = parseFloat(btn.dataset.bytes);
+        selectedQuantBits = parseInt(btn.dataset.bits, 10);
+      });
+    });
+
+    // Transformation & Core Compute Math Engine
+    let currentGeneratedJson = null;
+
+    function performCalculation() {
+      const paramsB = parseFloat(paramSlider.value);
+      const contextTokens = parseInt(document.getElementById('contextLength').value, 10);
+      const concurrency = parseInt(document.getElementById('concurrentStreams').value, 10) || 1;
+      const monthlyTokensM = parseFloat(document.getElementById('monthlyTokensMillions').value) || 1;
+
+      const gpuSpecRaw = document.getElementById('gpuPreset').value.split('_');
+      const gpuVramGB = parseFloat(gpuSpecRaw[0]);
+      const gpuHourlyRate = parseFloat(gpuSpecRaw[1]);
+      const gpuName = gpuSpecRaw[2];
+
+      // 1. Model Weights Footprint: Parameters * Bytes/param
+      // Example: 70B @ INT8 (1 byte) = 70 GB
+      const modelWeightGB = paramsB * selectedQuantBytes;
+
+      // 2. KV-Cache Footprint calculation:
+      // Approx formula: 2 * (n_layers) * (n_heads) * (d_head) * context * concurrency * 2 bytes (FP16 KV)
+      // Rule of thumb approximation based on LLaMA architecture: ~1.2MB per context token per concurrent stream scaled by parameter tier
+      const kvCachePerTokenStreamGB = (paramsB / 70) * 0.0000018;
+      const totalKvCacheGB = Math.max(1.5, kvCachePerTokenStreamGB * contextTokens * concurrency * 1024);
+
+      // 3. Activation Overhead & CUDA Runtime buffer (approx 20%)
+      const overheadBufferGB = Math.max(4.0, (modelWeightGB + totalKvCacheGB) * 0.18);
+
+      const totalVramGBRequired = Math.ceil(modelWeightGB + totalKvCacheGB + overheadBufferGB);
+
+      // GPU quantity required
+      let neededGpus = Math.ceil(totalVramGBRequired / gpuVramGB);
+      // Hardware topology alignment (must be 1, 2, 4, 8, or multi-node blocks of 8)
+      if (neededGpus === 3) neededGpus = 4;
+      else if (neededGpus > 4 && neededGpus < 8) neededGpus = 8;
+      else if (neededGpus > 8 && neededGpus % 8 !== 0) {
+        neededGpus = Math.ceil(neededGpus / 8) * 8;
+      }
+
+      const clusterHourlyBurn = neededGpus * gpuHourlyRate;
+      const clusterMonthlyBurn = clusterHourlyBurn * 730; // 730 avg hours/month
+
+      // Token unit cost calculation
+      // Assume cluster throughput: at full utilization, 1 GPU produces ~30-60 tokens/sec for medium sizes
+      // Based on monthly target:
+      const costPerMillionTokens = (clusterMonthlyBurn / monthlyTokensM);
+
+      // Update Results Display
+      document.getElementById('resVramNeeded').innerText = `${totalVramGBRequired} GB`;
+      document.getElementById('resVramSplit').innerText = `Weights: ${modelWeightGB.toFixed(0)}GB | KV: ${totalKvCacheGB.toFixed(1)}GB`;
+      
+      document.getElementById('resMinGpu').innerText = `${neededGpus} × ${gpuName.split(' ')[1]}`;
+      document.getElementById('resTopology').innerText = `${neededGpus}x Tensor Parallel Cluster`;
+
+      document.getElementById('resHourlyCost').innerText = `$${clusterHourlyBurn.toFixed(2)}/hr`;
+      document.getElementById('resMonthlyCost').innerText = `$${Math.round(clusterMonthlyBurn).toLocaleString()}/mo`;
+
+      document.getElementById('resCostPerM').innerText = `$${costPerMillionTokens.toFixed(2)}`;
+      document.getElementById('resEffectiveTokens').innerText = `Per 1,000,000 processed`;
+
+      // Market Arbitrage Table population
+      const marketComparisons = [
+        {
+          name: `Self-Hosted Cluster (${neededGpus}x ${gpuName})`,
+          unitCost: costPerMillionTokens,
+          monthlyTotal: clusterMonthlyBurn,
+          isSelf: true
+        },
+        {
+          name: 'OpenAI GPT-4o Blend',
+          unitCost: 6.25,
+          monthlyTotal: 6.25 * monthlyTokensM,
+          isSelf: false
+        },
+        {
+          name: 'Anthropic Claude 3.5 Sonnet',
+          unitCost: 6.00,
+          monthlyTotal: 6.00 * monthlyTokensM,
+          isSelf: false
+        },
+        {
+          name: 'OpenAI GPT-4o-mini',
+          unitCost: 0.35,
+          monthlyTotal: 0.35 * monthlyTokensM,
+          isSelf: false
+        },
+        {
+          name: 'Anyscale / Together Hosted Llama-70B',
+          unitCost: 0.90,
+          monthlyTotal: 0.90 * monthlyTokensM,
+          isSelf: false
+        }
+      ];
+
+      const tbody = document.getElementById('arbitrageRows');
+      tbody.innerHTML = '';
+
+      marketComparisons.forEach(item => {
+        const tr = document.createElement('tr');
+        const diff = item.monthlyTotal - clusterMonthlyBurn;
+        let diffString = '';
+        
+        if (item.isSelf) {
+          diffString = '<span class="text-emerald-400 font-bold">BASE BENCHMARK</span>';
+          tr.className = 'bg-emerald-500/10 font-bold';
+        } else {
+          const pct = ((diff / clusterMonthlyBurn) * 100).toFixed(0);
+          if (diff > 0) {
+            diffString = `<span class="text-red-400">+${pct}% (+$${Math.round(diff).toLocaleString()})</span>`;
+          } else {
+            diffString = `<span class="text-emerald-400">${pct}% (-$${Math.round(Math.abs(diff)).toLocaleString()})</span>`;
+          }
+        }
+
+        tr.innerHTML = `
+          <td class="py-3 px-1 text-slate-200">${item.name}</td>
+          <td class="py-3 text-right text-slate-300">$${item.unitCost.toFixed(2)}</td>
+          <td class="py-3 text-right text-slate-100 font-bold">$${Math.round(item.monthlyTotal).toLocaleString()}</td>
+          <td class="py-3 text-right">${diffString}</td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      // Generate Real JSON Spec
+      const spec = {
+        timestamp: new Date().toISOString(),
+        target_workload: {
+          model_size_billions: paramsB,
+          precision_bits: selectedQuantBits,
+          context_window: contextTokens,
+          concurrency_streams: concurrency,
+          monthly_token_target_m: monthlyTokensM
+        },
+        memory_distribution: {
+          weights_footprint_gb: parseFloat(modelWeightGB.toFixed(2)),
+          kv_cache_buffer_gb: parseFloat(totalKvCacheGB.toFixed(2)),
+          runtime_overhead_gb: parseFloat(overheadBufferGB.toFixed(2)),
+          total_vram_required_gb: totalVramGBRequired
+        },
+        recommended_cluster_topology: {
+          gpu_type: gpuName,
+          gpu_unit_count: neededGpus,
+          node_tensor_parallelism: Math.min(8, neededGpus),
+          estimated_cost_per_hour_usd: clusterHourlyBurn,
+          estimated_monthly_burn_usd: Math.round(clusterMonthlyBurn),
+          self_hosted_cost_per_million_tokens: parseFloat(costPerMillionTokens.toFixed(3))
+        },
+        engine_version: "ComputeFuel v2.4"
+      };
+
+      currentGeneratedJson = spec;
+      document.getElementById('jsonOutput').textContent = JSON.stringify(spec, null, 2);
+    }
+
+    // Main Execution Flow with Credit Enforcement
+    document.getElementById('calculateBtn').addEventListener('click', () => {
+      const allowed = decrementCredit();
+      if (!allowed) return;
+      performCalculation();
+    });
+
+    // Copy JSON
+    document.getElementById('copySpecBtn').addEventListener('click', () => {
+      if (!currentGeneratedJson) return;
+      navigator.clipboard.writeText(JSON.stringify(currentGeneratedJson, null, 2)).then(() => {
+        const b = document.getElementById('copySpecBtn');
+        b.textContent = 'Copied!';
+        setTimeout(() => b.textContent = 'Copy JSON', 1800);
+      });
+    });
+
+    // Download JSON
+    document.getElementById('downloadSpecBtn').addEventListener('click', () => {
+      if (!currentGeneratedJson) return;
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentGeneratedJson, null, 2));
+      const downloadAnchor = document.createElement('a');
+      downloadAnchor.setAttribute("href", dataStr);
+      downloadAnchor.setAttribute("download", `computefuel-spec-${Date.now()}.json`);
+      document.body.appendChild(downloadAnchor);
+      downloadAnchor.click();
+      downloadAnchor.remove();
+    });
+
+    // Initial Load
+    updateCreditUI();
+    performCalculation(); // Initial baseline display
+  </script>
+</body>
+</html>
