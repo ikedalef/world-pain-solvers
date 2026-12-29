@@ -1,0 +1,17 @@
+{
+  "app_slug": "llm-shield-prompt-sanitizer",
+  "title": "LLM Shield: PII Redactor, Ban-Risk Scanner & Cross-Model Converter",
+  "target_pain": "Fear of AI provider bans, automated account scraping/telemetry monitoring, and vendor lock-in between Anthropic, OpenAI, and open-source models.",
+  "key_features": [
+    "Automatic PII & Secrets Redaction (API keys, JWTs, emails, IPs, phone numbers) with bidirectional reversible mapping dictionary",
+    "Cross-LLM Format Transpiler: Instant conversion between Anthropic Messages API, OpenAI ChatML JSON, and Raw System/Human text",
+    "Account Risk & Telemetry Flag Scanner: Flags scraping directives, enterprise compliance violations, and ban-risk telemetry keywords",
+    "Live Multi-Model Token Estimator & Real-time Cost Comparison (Claude 3.5 Sonnet vs GPT-4o vs DeepSeek-V3)",
+    "Instant JSON/Text export and one-click clipboard sync"
+  ],
+  "category": "Developer Tools & Privacy",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
