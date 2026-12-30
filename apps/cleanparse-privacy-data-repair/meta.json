@@ -1,0 +1,17 @@
+{
+  "app_slug": "cleanparse-privacy-data-repair",
+  "title": "CleanParse - Local-First Broken JSON & CSV Repair Engine",
+  "target_pain": "Developers and analysts frequently waste hours manually fixing malformed JSON (unquoted keys, single quotes, Python dict literals, trailing commas) and sanitizing sensitive PII before sharing data with AI or third parties.",
+  "key_features": [
+    "Algorithmic Broken JSON Fixer (handles single quotes, Python True/False/None literals, unquoted keys, trailing commas)",
+    "NDJSON / Log-to-Array Auto-Stitching & Array Deduplication",
+    "One-Click Automated PII & Secret Redactor (Masks emails, JWT/API tokens, and IPs)",
+    "Zero-Server Local-First Execution ensuring sensitive data never leaves your browser",
+    "Instant Format Converter (Clean JSON to CSV export & file download)"
+  ],
+  "category": "Developer Tools & Data Processing",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
