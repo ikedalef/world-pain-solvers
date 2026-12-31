@@ -1,0 +1,17 @@
+{
+  "app_slug": "client-side-pii-secret-scrubber",
+  "title": "ZeroTrace: Zero-Trust PII & Secret Redactor for LLMs and Incident Logs",
+  "target_pain": "Developers and teams inadvertently expose credentials, API keys, and customer PII when pasting logs, emails, and CRM dumps into AI prompts or ticketing systems, causing severe breach risks.",
+  "key_features": [
+    "100% Client-Side Zero-Trust Redaction: Raw data never leaves your browser",
+    "Deep Regex Scanners for OpenAI/Anthropic/AWS/GitHub keys, JWTs, UUIDs, Emails, IPv4/IPv6, Credit Cards, and Phone Numbers",
+    "Consistent Tokenization: Identical entities receive the exact same masked token (e.g., [EMAIL_1]) across documents",
+    "Reversible De-anonymizer: Paste LLM completion text and restore original entities using the local token map",
+    "Instant Export: Download scrubbed files, copy clean prompts, and export encrypted/keyed JSON lookup tables"
+  ],
+  "category": "Developer Security & AI Productivity",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}

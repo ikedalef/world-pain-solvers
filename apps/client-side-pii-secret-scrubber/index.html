@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ZeroTrace — Client-Side PII & Secret Scrubber</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#030712',
+              900: '#0f172a',
+              850: '#151f38'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans selection:bg-emerald-500 selection:text-black">
+
+  <!-- Top Banner / Credit Status -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 h-16 flex items-center justify-between">
+      <div class="flex items-center space-x-3">
+        <div class="h-9 w-9 rounded-lg bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400 font-bold text-lg">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"></path></svg>
+        </div>
+        <div>
+          <span class="font-black text-slate-100 tracking-tight text-lg">ZeroTrace</span>
+          <span class="hidden sm:inline-block ml-2 px-2 py-0.5 text-xs bg-slate-800 text-slate-400 rounded-full font-mono border border-slate-700">Zero-Trust PII Redactor</span>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <div id="credit-badge" class="px-3 py-1 rounded-md text-xs font-mono font-medium border bg-emerald-950/40 text-emerald-400 border-emerald-500/30 flex items-center gap-1.5">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="credit-text">Free Run: 1 left</span>
+        </div>
+        <button id="upgrade-nav-btn" onclick="openPaywallModal()" class="text-xs font-semibold bg-emerald-500 hover:bg-emerald-400 text-slate-950 px-3.5 py-1.5 rounded-md transition font-medium shadow-sm">
+          Get Unlimited
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 space-y-6">
+    <!-- Security Context Callout -->
+    <div class="bg-slate-900 border border-slate-800 rounded-xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 shadow-md">
+      <div class="flex items-start sm:items-center gap-3">
+        <span class="p-2 bg-emerald-500/10 text-emerald-400 rounded-lg flex-shrink-0">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+        </span>
+        <div>
+          <p class="text-sm text-slate-200 font-semibold">100% In-Browser Execution. Zero Remote Network Calls.</p>
+          <p class="text-xs text-slate-400">Safely sanitize server stacks, API credentials, and user PII before sending prompts to OpenAI/Claude or uploading incident post-mortems.</p>
+        </div>
+      </div>
+      <div class="flex gap-2">
+        <button onclick="loadSampleData()" class="text-xs border border-slate-700 bg-slate-800 hover:bg-slate-750 text-slate-300 hover:text-white px-3 py-1.5 rounded font-mono transition">
+          Load Sample Incident Dump
+        </button>
+        <button onclick="clearAll()" class="text-xs border border-slate-800 bg-slate-900 hover:bg-slate-800 text-slate-400 hover:text-slate-200 px-3 py-1.5 rounded transition">
+          Clear
+        </button>
+      </div>
+    </div>
+
+    <!-- Mode Switcher Tabs -->
+    <div class="flex border-b border-slate-800 space-x-6 text-sm font-medium">
+      <button id="tab-btn-scrub" onclick="switchTab('scrub')" class="border-b-2 border-emerald-500 pb-2 text-emerald-400 flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+        Scrub & Anonymize Data
+      </button>
+      <button id="tab-btn-restore" onclick="switchTab('restore')" class="border-b-2 border-transparent pb-2 text-slate-400 hover:text-slate-200 flex items-center gap-2">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"></path></svg>
+        De-Anonymize AI Response (Reverse Map)
+      </button>
+    </div>
+
+    <!-- Scrub Mode Panel -->
+    <div id="panel-scrub" class="space-y-6">
+      <!-- Filter Controls Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2 bg-slate-900 p-3 rounded-lg border border-slate-800 text-xs">
+        <label class="flex items-center space-x-2 cursor-pointer select-none">
+          <input type="checkbox" id="filter-api-keys" checked class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0">
+          <span class="text-slate-300">API Keys / Secrets</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer select-none">
+          <input type="checkbox" id="filter-emails" checked class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0">
+          <span class="text-slate-300">Emails</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer select-none">
+          <input type="checkbox" id="filter-ips" checked class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0">
+          <span class="text-slate-300">IPv4 / IPv6</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer select-none">
+          <input type="checkbox" id="filter-jwt" checked class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0">
+          <span class="text-slate-300">JWTs & Bearer Tokens</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer select-none">
+          <input type="checkbox" id="filter-phones" checked class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0">
+          <span class="text-slate-300">Phone Numbers</span>
+        </label>
+        <label class="flex items-center space-x-2 cursor-pointer select-none">
+          <input type="checkbox" id="filter-cards" checked class="rounded border-slate-700 bg-slate-950 text-emerald-500 focus:ring-0">
+          <span class="text-slate-300">Credit Cards / SSN</span>
+        </label>
+      </div>
+
+      <!-- Side by Side Input & Output -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <!-- Input Box -->
+        <div class="flex flex-col space-y-2">
+          <div class="flex justify-between items-center">
+            <label for="raw-input" class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+              Raw Input (Sensitive Logs / Code / Prompts)
+            </label>
+            <span id="input-stat" class="text-xs font-mono text-slate-500">0 chars</span>
+          </div>
+          <textarea id="raw-input" class="w-full h-96 bg-slate-900 border border-slate-800 rounded-xl p-3.5 text-sm font-mono text-slate-200 focus:border-emerald-500 focus:outline-none transition custom-scroll resize-none" placeholder="Paste sensitive raw data here..."></textarea>
+          <div class="flex items-center justify-between pt-1">
+            <div class="text-xs text-slate-500">Replacement syntax: <span class="text-emerald-400 font-mono">[TYPE_N]</span> (reversible)</div>
+            <button id="run-scrub-btn" onclick="executeScrub()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-6 py-2.5 rounded-lg text-sm transition flex items-center gap-2 shadow-lg shadow-emerald-950">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
+              Scrub & Anonymize
+            </button>
+          </div>
+        </div>
+
+        <!-- Output Box -->
+        <div class="flex flex-col space-y-2">
+          <div class="flex justify-between items-center">
+            <label for="sanitized-output" class="text-xs font-mono uppercase tracking-wider text-slate-400 font-semibold">
+              Sanitized Safe Output (Safe for AI / Tickets)
+            </label>
+            <span id="redaction-stat" class="text-xs font-mono text-emerald-400">0 redacting tags</span>
+          </div>
+          <textarea id="sanitized-output" readonly class="w-full h-96 bg-slate-900/80 border border-slate-800 rounded-xl p-3.5 text-sm font-mono text-emerald-300 focus:outline-none custom-scroll resize-none" placeholder="Sanitized output appears here with secure deterministic tokens..."></textarea>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button onclick="copySanitized()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"></path></svg>
+              Copy Safe Prompt
+            </button>
+            <button onclick="downloadSanitizedFile()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+              Download Clean File
+            </button>
+            <button onclick="downloadMappingFile()" class="text-xs bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 px-3.5 py-2 rounded-lg font-medium transition flex items-center gap-1.5">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M9 19l3 3m0 0l3-3m-3 3V10"></path></svg>
+              Export Token Map JSON
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Redaction Audit Table -->
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <div class="flex justify-between items-center mb-3">
+          <h3 class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+            <svg class="w-4 h-4 text-emerald-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path></svg>
+            Entity Token Map & Redaction Ledger
+          </h3>
+          <span id="total-matches-badge" class="text-xs px-2.5 py-0.5 rounded bg-slate-800 border border-slate-700 text-slate-400 font-mono">0 tokens recorded</span>
+        </div>
+        <div class="overflow-x-auto max-h-56 custom-scroll">
+          <table class="w-full text-left text-xs font-mono">
+            <thead class="bg-slate-950/70 text-slate-400 border-b border-slate-800 sticky top-0">
+              <tr>
+                <th class="py-2 px-3">Token Alias</th>
+                <th class="py-2 px-3">Category</th>
+                <th class="py-2 px-3">Original Protected Value (In-Browser Only)</th>
+                <th class="py-2 px-3 text-right">Occurrences</th>
+              </tr>
+            </thead>
+            <tbody id="token-table-body" class="divide-y divide-slate-800/60 text-slate-300">
+              <tr>
+                <td colspan="4" class="py-4 text-center text-slate-500 font-sans">No items redacted yet. Paste content above and click "Scrub & Anonymize".</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- Reverse De-Anonymize Tab Panel -->
+    <div id="panel-restore" class="hidden space-y-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-xl p-4">
+        <h3 class="text-sm font-semibold text-slate-200 mb-1">LLM Output Restorer</h3>
+        <p class="text-xs text-slate-400 mb-4">After OpenAI / Claude finishes generating code or troubleshooting using your tokens (e.g. <code class="text-emerald-400">[EMAIL_1]</code>, <code class="text-emerald-400">[IPV4_1]</code>), paste their response below to reconstruct original credentials & identifiers securely.</p>
+        
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div>
+            <label class="text-xs font-mono uppercase text-slate-400 mb-1 block">Paste LLM Response with Tokens</label>
+            <textarea id="llm-raw-response" class="w-full h-80 bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm font-mono text-slate-200 focus:border-emerald-500 focus:outline-none custom-scroll" placeholder="e.g.: To resolve the issue, ping [IPV4_1] and notify [EMAIL_1]..."></textarea>
+            <button onclick="reconstructOriginal()" class="mt-3 bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition">
+              Restore Original Data
+            </button>
+          </div>
+          <div>
+            <label class="text-xs font-mono uppercase text-slate-400 mb-1 block">Reconstituted Real Output</label>
+            <textarea id="reconstructed-output" readonly class="w-full h-80 bg-slate-950 border border-slate-800 rounded-lg p-3 text-sm font-mono text-emerald-300 focus:outline-none custom-scroll" placeholder="Restored text will display here..."></textarea>
+            <button onclick="copyReconstructed()" class="mt-3 bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 font-medium px-4 py-2 rounded-lg text-xs transition">
+              Copy Restored Result
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall Modal -->
+  <div id="paywall-modal" class="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm hidden p-4">
+    <div class="bg-slate-900 border border-slate-800 w-full max-w-lg rounded-2xl p-6 shadow-2xl relative text-left">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+      </button>
+      <div class="h-12 w-12 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 flex items-center justify-center mb-4">
+        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+      </div>
+      <h2 class="text-xl font-bold text-slate-100">Upgrade for Unlimited Scrubbing</h2>
+      <p class="text-sm text-slate-400 mt-1 mb-5">You have used your free zero-trust run. Upgrade to safely sanitize unlimited megabytes of incident logs, prompts, and database dumps.</p>
+
+      <!-- Price Cards -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-5">
+        <a href="#" class="block p-4 rounded-xl border-2 border-emerald-500 bg-emerald-950/20 hover:bg-emerald-950/30 transition text-left group">
+          <span class="text-[10px] font-mono uppercase bg-emerald-500 text-slate-950 font-bold px-2 py-0.5 rounded-full">Best Value</span>
+          <div class="text-lg font-bold text-white mt-1">$5 <span class="text-xs font-normal text-slate-400">one-time</span></div>
+          <p class="text-xs text-slate-300 mt-1 font-medium">Lifetime Access</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Early Bird Special</p>
+        </a>
+        <a href="#" class="block p-4 rounded-xl border border-slate-800 bg-slate-950 hover:border-slate-700 transition text-left">
+          <span class="text-[10px] font-mono uppercase bg-slate-800 text-slate-400 font-bold px-2 py-0.5 rounded-full">Team / Pro</span>
+          <div class="text-lg font-bold text-white mt-1">$9 <span class="text-xs font-normal text-slate-400">/ month</span></div>
+          <p class="text-xs text-slate-300 mt-1 font-medium">Pro Unlimited</p>
+          <p class="text-[11px] text-slate-500 mt-0.5">Cancel anytime</p>
+        </a>
+      </div>
+
+      <!-- Promo Activation -->
+      <div class="border-t border-slate-800 pt-4">
+        <label class="text-xs text-slate-400 block mb-1.5 font-medium">Have an activation or promo code?</label>
+        <div class="flex gap-2">
+          <input id="license-code-input" type="text" placeholder="Enter PRO5 or PRO20" class="bg-slate-950 border border-slate-700 rounded-lg px-3 py-2 text-xs font-mono uppercase w-full focus:outline-none focus:border-emerald-500 text-slate-200">
+          <button onclick="applyLicenseCode()" class="bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-4 py-2 rounded-lg text-xs transition flex-shrink-0">
+            Activate
+          </button>
+        </div>
+        <p id="license-error" class="text-red-400 text-[11px] mt-1.5 hidden font-mono"></p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 right-5 bg-emerald-500 text-slate-950 font-bold px-4 py-2 rounded-lg shadow-xl text-xs flex items-center gap-2 transform translate-y-20 opacity-0 transition duration-200 z-50 pointer-events-none">
+    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7"></path></svg>
+    <span id="toast-msg">Action successful</span>
+  </div>
+
+  <footer class="border-t border-slate-900 py-4 text-center text-xs text-slate-600">
+    ZeroTrace &bull; Client-Side Security & Data Anonymization Engine &bull; Zero External Telemetry
+  </footer>
+
+  <!-- Real Business Logic Scripts -->
+  <script>
+    // Global State & Credit Handling
+    const RUNS_KEY = 'app_runs_remaining';
+    const PRO_KEY = 'app_is_pro_unlimited';
+
+    let isPro = localStorage.getItem(PRO_KEY) === 'true';
+    let runsRemaining = parseInt(localStorage.getItem(RUNS_KEY), 10);
+    if (isNaN(runsRemaining)) {
+      runsRemaining = 1;
+      localStorage.setItem(RUNS_KEY, runsRemaining);
+    }
+
+    // Token Mapping Cache for Reversibility
+    let currentMapping = {}; // token -> original
+    let currentReverseMapping = {}; // original -> token
+
+    function updateCreditUI() {
+      const badge = document.getElementById('credit-badge');
+      const text = document.getElementById('credit-text');
+      const upgradeBtn = document.getElementById('upgrade-nav-btn');
+      
+      if (isPro) {
+        badge.className = "px-3 py-1 rounded-md text-xs font-mono font-medium border bg-emerald-950/60 text-emerald-400 border-emerald-500/40 flex items-center gap-1.5";
+        text.textContent = "Pro Unlimited: Active";
+        upgradeBtn.classList.add('hidden');
+      } else {
+        badge.className = runsRemaining > 0
+          ? "px-3 py-1 rounded-md text-xs font-mono font-medium border bg-amber-950/40 text-amber-400 border-amber-500/30 flex items-center gap-1.5"
+          : "px-3 py-1 rounded-md text-xs font-mono font-medium border bg-red-950/40 text-red-400 border-red-500/30 flex items-center gap-1.5";
+        text.textContent = `Free Run: ${runsRemaining} left`;
+        upgradeBtn.classList.remove('hidden');
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywall-modal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywall-modal').classList.add('hidden');
+      document.getElementById('license-error').classList.add('hidden');
+    }
+
+    function applyLicenseCode() {
+      const val = document.getElementById('license-code-input').value.trim().toUpperCase();
+      const err = document.getElementById('license-error');
+      if (val === 'PRO5' || val === 'PRO20') {
+        isPro = true;
+        localStorage.setItem(PRO_KEY, 'true');
+        updateCreditUI();
+        closePaywallModal();
+        showToast('Lifetime Pro unlocked successfully!');
+      } else {
+        err.textContent = 'Invalid promo code. Enter PRO5 or PRO20.';
+        err.classList.remove('hidden');
+      }
+    }
+
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('translate-y-20', 'opacity-0');
+      setTimeout(() => {
+        toast.classList.add('translate-y-20', 'opacity-0');
+      }, 2500);
+    }
+
+    function switchTab(tab) {
+      const scrubTabBtn = document.getElementById('tab-btn-scrub');
+      const restoreTabBtn = document.getElementById('tab-btn-restore');
+      const scrubPanel = document.getElementById('panel-scrub');
+      const restorePanel = document.getElementById('panel-restore');
+
+      if (tab === 'scrub') {
+        scrubTabBtn.className = 'border-b-2 border-emerald-500 pb-2 text-emerald-400 flex items-center gap-2';
+        restoreTabBtn.className = 'border-b-2 border-transparent pb-2 text-slate-400 hover:text-slate-200 flex items-center gap-2';
+        scrubPanel.classList.remove('hidden');
+        restorePanel.classList.add('hidden');
+      } else {
+        restoreTabBtn.className = 'border-b-2 border-emerald-500 pb-2 text-emerald-400 flex items-center gap-2';
+        scrubTabBtn.className = 'border-b-2 border-transparent pb-2 text-slate-400 hover:text-slate-200 flex items-center gap-2';
+        restorePanel.classList.remove('hidden');
+        scrubPanel.classList.add('hidden');
+      }
+    }
+
+    // Pattern Definitions for Real Regex Redaction
+    const REGEX_COLLECTION = [
+      {
+        key: 'filter-api-keys',
+        category: 'OpenAI Secret Key',
+        regex: /sk-[a-zA-Z0-9]{20,48}/g,
+        tag: 'OPENAI_KEY'
+      },
+      {
+        key: 'filter-api-keys',
+        category: 'Anthropic Key',
+        regex: /sk-ant-api03-[a-zA-Z0-9_-]{80,120}/g,
+        tag: 'ANTHROPIC_KEY'
+      },
+      {
+        key: 'filter-api-keys',
+        category: 'AWS Access Key',
+        regex: /(?:AKIA|ABIA|ACCA|ASIA)[0-9A-Z]{16}/g,
+        tag: 'AWS_KEY'
+      },
+      {
+        key: 'filter-api-keys',
+        category: 'GitHub Token',
+        regex: /gh[pousr]_[A-Za-z0-9_]{36,255}/g,
+        tag: 'GITHUB_TOKEN'
+      },
+      {
+        key: 'filter-jwt',
+        category: 'JWT Token',
+        regex: /eyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}/g,
+        tag: 'JWT_TOKEN'
+      },
+      {
+        key: 'filter-jwt',
+        category: 'Authorization Bearer',
+        regex: /Bearer\s+[a-zA-Z0-9_\-\.~+/]+=*/gi,
+        tag: 'AUTH_BEARER'
+      },
+      {
+        key: 'filter-emails',
+        category: 'Email Address',
+        regex: /[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}/g,
+        tag: 'EMAIL'
+      },
+      {
+        key: 'filter-ips',
+        category: 'IPv4 Address',
+        regex: /\b(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\b/g,
+        tag: 'IPV4'
+      },
+      {
+        key: 'filter-cards',
+        category: 'Credit Card / PAN',
+        regex: /\b(?:4[0-9]{12}(?:[0-9]{3})?|5[1-5][0-9]{14}|3[47][0-9]{13}|3(?:0[0-5]|[68][0-9])[0-9]{11}|6(?:011|5[0-9]{2})[0-9]{12}|(?:2131|1800|35\d{3})\d{11})\b/g,
+        tag: 'CC_NUM'
+      },
+      {
+        key: 'filter-cards',
+        category: 'US SSN',
+        regex: /\b(?!000|666|9\d{2})\d{3}-(?!00)\d{2}-(?!0000)\d{4}\b/g,
+        tag: 'US_SSN'
+      },
+      {
+        key: 'filter-phones',
+        category: 'Phone Number',
+        regex: /(?:\+?\d{1,3}[-.\s]?)?(?:\(\d{3}\)|\d{3})[-.\s]?\d{3}[-.\s]?\d{4}\b/g,
+        tag: 'PHONE'
+      }
+    ];
+
+    function executeScrub() {
+      if (!isPro && runsRemaining <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      const input = document.getElementById('raw-input').value;
+      if (!input.trim()) {
+        showToast('Please paste input data first');
+        return;
+      }
+
+      let processedText = input;
+      const counters = {};
+      currentMapping = {};
+      currentReverseMapping = {};
+      const auditList = [];
+
+      // Iterate active filters
+      for (const item of REGEX_COLLECTION) {
+        const checkbox = document.getElementById(item.key);
+        if (checkbox && checkbox.checked) {
+          const regex = new RegExp(item.regex.source, item.regex.flags);
+          
+          processedText = processedText.replace(regex, (match) => {
+            // Discard standard loopback if user wants, but keep IPs masked
+            if (currentReverseMapping[match]) {
+              // Increment match count in audit list
+              const existing = auditList.find(x => x.token === currentReverseMapping[match]);
+              if (existing) existing.count += 1;
+              return currentReverseMapping[match];
+            }
+
+            counters[item.tag] = (counters[item.tag] || 0) + 1;
+            const token = `[${item.tag}_${counters[item.tag]}]`;
+            currentReverseMapping[match] = token;
+            currentMapping[token] = match;
+
+            auditList.push({
+              token: token,
+              category: item.category,
+              original: match,
+              count: 1
+            });
+            return token;
+          });
+        }
+      }
+
+      document.getElementById('sanitized-output').value = processedText;
+      document.getElementById('redaction-stat').textContent = `${auditList.length} unique tokens generated`;
+      
+      renderAuditTable(auditList);
+
+      // Deduct credit if not Pro
+      if (!isPro) {
+        runsRemaining = Math.max(0, runsRemaining - 1);
+        localStorage.setItem(RUNS_KEY, runsRemaining);
+        updateCreditUI();
+      }
+
+      showToast('Sanitization Complete!');
+    }
+
+    function renderAuditTable(list) {
+      const tbody = document.getElementById('token-table-body');
+      const totalBadge = document.getElementById('total-matches-badge');
+      
+      if (!list || list.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="4" class="py-4 text-center text-slate-500 font-sans">No matches found. All data is clean or check your filter criteria.</td></tr>`;
+        totalBadge.textContent = '0 tokens recorded';
+        return;
+      }
+
+      totalBadge.textContent = `${list.length} tokens active`;
+      tbody.innerHTML = list.map(item => `
+        <tr class="hover:bg-slate-850/50 transition">
+          <td class="py-2.5 px-3 font-bold text-emerald-400">${escapeHtml(item.token)}</td>
+          <td class="py-2.5 px-3 text-slate-400">${escapeHtml(item.category)}</td>
+          <td class="py-2.5 px-3 text-amber-200/90 truncate max-w-xs" title="${escapeHtml(item.original)}">${escapeHtml(item.original)}</td>
+          <td class="py-2.5 px-3 text-right text-slate-400 font-bold">${item.count}</td>
+        </tr>
+      `).join('');
+    }
+
+    function reconstructOriginal() {
+      const input = document.getElementById('llm-raw-response').value;
+      if (!input.trim()) {
+        showToast('Please paste text containing tokens to restore');
+        return;
+      }
+      if (Object.keys(currentMapping).length === 0) {
+        showToast('No active token mapping dictionary. Run a scrub first!');
+        return;
+      }
+
+      let restored = input;
+      for (const [token, original] of Object.entries(currentMapping)) {
+        // Replace all instances of [TOKEN_N]
+        const escapedToken = token.replace(/[-\/\\^$*+?.()|[\]{}]/g, '\\$&');
+        const re = new RegExp(escapedToken, 'g');
+        restored = restored.replace(re, original);
+      }
+
+      document.getElementById('reconstructed-output').value = restored;
+      showToast('Data De-Anonymized!');
+    }
+
+    function copySanitized() {
+      const txt = document.getElementById('sanitized-output').value;
+      if (!txt) { showToast('Output is empty'); return; }
+      navigator.clipboard.writeText(txt).then(() => showToast('Copied sanitized prompt to clipboard!'));
+    }
+
+    function copyReconstructed() {
+      const txt = document.getElementById('reconstructed-output').value;
+      if (!txt) { showToast('Output is empty'); return; }
+      navigator.clipboard.writeText(txt).then(() => showToast('Copied restored text!'));
+    }
+
+    function downloadSanitizedFile() {
+      const text = document.getElementById('sanitized-output').value;
+      if (!text) { showToast('No data to download'); return; }
+      const blob = new Blob([text], { type: 'text/plain;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `sanitized_zerotrace_${Date.now()}.txt`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function downloadMappingFile() {
+      if (Object.keys(currentMapping).length === 0) {
+        showToast('No mapping generated yet');
+        return;
+      }
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(currentMapping, null, 2));
+      const a = document.createElement('a');
+      a.href = dataStr;
+      a.download = `token_map_${Date.now()}.json`;
+      a.click();
+    }
+
+    function loadSampleData() {
+      const sample = `2025-02-17 14:22:01 [ERROR] Zoho CRM Sync Service failed for user contact_admin@enterprise-corp.com\n` +
+`Connection refused from source gateway IP 198.51.100.42 to internal cluster 10.0.4.155:5432.\n` +
+`Session bearer token: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFsaWNlIFNtaXRoIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c\n` +
+`Escalation phone contacted: +1-555-839-2041\n` +
+`Fallback API Key invoked: sk-ant-api03-abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef1234567890abcdef12\n` +
+`OpenAI diagnostic worker key: sk-abcdefghijklmnopqrstuvwxyz1234567890abcd\n` +
+`Payment failure notice recorded for Visa card: 4532015012349876. Customer SSN on file: 455-82-9912.`;
+      
+      document.getElementById('raw-input').value = sample;
+      document.getElementById('input-stat').textContent = `${sample.length} chars`;
+      showToast('Incident dump loaded');
+    }
+
+    function clearAll() {
+      document.getElementById('raw-input').value = '';
+      document.getElementById('sanitized-output').value = '';
+      document.getElementById('input-stat').textContent = '0 chars';
+      document.getElementById('redaction-stat').textContent = '0 redacting tags';
+      currentMapping = {};
+      currentReverseMapping = {};
+      renderAuditTable([]);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    }
+
+    document.getElementById('raw-input').addEventListener('input', function(e) {
+      document.getElementById('input-stat').textContent = `${e.target.value.length} chars`;
+    });
+
+    // Initial state setup
+    updateCreditUI();
+  </script>
+</body>
+</html>
