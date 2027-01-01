@@ -1,0 +1,764 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DataScrub - Messy CSV & Intake Data Sanitizer</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            slate: {
+              950: '#020617'
+            }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    pre, code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .custom-scroll::-webkit-scrollbar { width: 6px; height: 6px; }
+    .custom-scroll::-webkit-scrollbar-track { background: #0f172a; }
+    .custom-scroll::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+    .custom-scroll::-webkit-scrollbar-thumb:hover { background: #475569; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col font-sans antialiased selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation & Credit Bar -->
+  <header class="border-b border-slate-800 bg-slate-900/60 backdrop-blur sticky top-0 z-40">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between">
+      <div class="flex items-center gap-3">
+        <div class="h-9 w-9 rounded-lg bg-indigo-600 flex items-center justify-center font-black text-white text-lg shadow-lg shadow-indigo-500/20">
+          DS
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="font-bold tracking-tight text-white">DataScrub</span>
+            <span class="text-[10px] uppercase font-semibold bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 px-1.5 py-0.5 rounded">Intake Engine</span>
+          </div>
+          <p class="text-xs text-slate-400 hidden sm:block">Deduplicate, clean, & transform messy CSV/TSV into production payloads</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-3">
+        <!-- Credit Badge -->
+        <div id="creditBadge" class="flex items-center gap-1.5 px-3 py-1 rounded-full bg-slate-800 border border-slate-700 text-xs font-medium text-slate-300">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          <span id="creditText">Free Run: 1 left</span>
+        </div>
+        <button id="upgradeBtn" onclick="openPaywallModal()" class="text-xs font-semibold px-3.5 py-1.5 rounded-lg bg-gradient-to-r from-indigo-500 to-cyan-500 text-white hover:opacity-90 transition shadow-sm">
+          Get Lifetime Access
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 flex flex-col gap-6">
+    
+    <!-- Quick Stats & Value Bar -->
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      <div class="bg-slate-900/80 border border-slate-800 p-3.5 rounded-xl">
+        <div class="text-slate-400 text-xs font-medium uppercase">Raw Rows Detected</div>
+        <div id="statRawRows" class="text-2xl font-bold text-white mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 p-3.5 rounded-xl">
+        <div class="text-slate-400 text-xs font-medium uppercase">Duplicates Purged</div>
+        <div id="statDupes" class="text-2xl font-bold text-emerald-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 p-3.5 rounded-xl">
+        <div class="text-slate-400 text-xs font-medium uppercase">Cells Sanitized</div>
+        <div id="statCells" class="text-2xl font-bold text-cyan-400 mt-1">0</div>
+      </div>
+      <div class="bg-slate-900/80 border border-slate-800 p-3.5 rounded-xl">
+        <div class="text-slate-400 text-xs font-medium uppercase">Clean Output Rows</div>
+        <div id="statCleanRows" class="text-2xl font-bold text-indigo-400 mt-1">0</div>
+      </div>
+    </div>
+
+    <!-- Control Grid -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 flex-1">
+      
+      <!-- Left Pane: Input & Transformation Config (5 cols) -->
+      <div class="lg:col-span-5 flex flex-col gap-4">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col flex-1 shadow-sm">
+          <div class="flex items-center justify-between mb-3">
+            <label class="text-sm font-semibold text-slate-200 flex items-center gap-2">
+              <span>Raw Input Data</span>
+              <span class="text-[11px] font-normal text-slate-400">(CSV, TSV, or Pipe-delimited)</span>
+            </label>
+            <button onclick="loadSampleData()" class="text-xs text-indigo-400 hover:text-indigo-300 font-medium underline">
+              Load Sample Messy Data
+            </button>
+          </div>
+          
+          <textarea id="rawInput" rows="9" placeholder="Paste raw CSV / TSV / Semicolon data here...&#10;Example:&#10;Full Name, Email , Phone , Signed Date , Revenue&#10; Alice Walker , ALICE@EXample.com, (555) 019-2834 , 2026/03/15, $1,250.00&#10;Alice Walker, alice@example.com,(555) 019-2834, 2026-03-15 , 1250&#10;Bob Dylan ,bob@example.com , +1-555-888-9999, 03/18/2026 , $4,500.50" class="w-full flex-1 bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-slate-200 focus:outline-none focus:border-indigo-500 font-mono resize-y custom-scroll"></textarea>
+
+          <!-- Cleaning Rules Config -->
+          <div class="mt-4 border-t border-slate-800/80 pt-4 space-y-3">
+            <div class="text-xs font-semibold text-slate-300 uppercase tracking-wider">Sanitization Rules</div>
+            
+            <div class="grid grid-cols-2 gap-2 text-xs">
+              <label class="flex items-center gap-2 p-2 rounded bg-slate-950/60 border border-slate-800/80 cursor-pointer hover:bg-slate-800/40 transition">
+                <input type="checkbox" id="ruleTrim" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span class="text-slate-300">Trim Whitespaces</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-slate-950/60 border border-slate-800/80 cursor-pointer hover:bg-slate-800/40 transition">
+                <input type="checkbox" id="ruleDedupe" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span class="text-slate-300">Deduplicate Rows</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-slate-950/60 border border-slate-800/80 cursor-pointer hover:bg-slate-800/40 transition">
+                <input type="checkbox" id="ruleDropEmpty" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span class="text-slate-300">Strip Empty Lines</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-slate-950/60 border border-slate-800/80 cursor-pointer hover:bg-slate-800/40 transition">
+                <input type="checkbox" id="ruleCleanCurrency" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span class="text-slate-300">Clean Currency / #</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-slate-950/60 border border-slate-800/80 cursor-pointer hover:bg-slate-800/40 transition">
+                <input type="checkbox" id="ruleNormalizeEmail" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span class="text-slate-300">Lower Emails</span>
+              </label>
+              <label class="flex items-center gap-2 p-2 rounded bg-slate-950/60 border border-slate-800/80 cursor-pointer hover:bg-slate-800/40 transition">
+                <input type="checkbox" id="ruleStandardizeDates" checked class="rounded bg-slate-900 border-slate-700 text-indigo-600 focus:ring-0">
+                <span class="text-slate-300">Format Dates (ISO)</span>
+              </label>
+            </div>
+
+            <!-- Header Format & Delimiter -->
+            <div class="grid grid-cols-2 gap-3 pt-1 text-xs">
+              <div>
+                <label class="block text-slate-400 mb-1">Header Format</label>
+                <select id="headerTransform" class="w-full bg-slate-950 border border-slate-800 rounded p-1.5 text-slate-200 focus:outline-none focus:border-indigo-500">
+                  <option value="snake_case">snake_case</option>
+                  <option value="camelCase">camelCase</option>
+                  <option value="kebab-case">kebab-case</option>
+                  <option value="Title Case">Title Case</option>
+                  <option value="as_is">Keep Original</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-slate-400 mb-1">Dedupe By Column</label>
+                <select id="dedupeKeySelect" class="w-full bg-slate-950 border border-slate-800 rounded p-1.5 text-slate-200 focus:outline-none focus:border-indigo-500">
+                  <option value="__ALL__">All Columns Combined</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <!-- Action Button -->
+          <button id="executeBtn" onclick="executeSanitization()" class="mt-4 w-full py-3 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-sm transition shadow-lg shadow-indigo-600/25 flex items-center justify-center gap-2">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+            <span>Clean & Transform Data</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Right Pane: Live Clean Result & Exporters (7 cols) -->
+      <div class="lg:col-span-7 flex flex-col gap-4">
+        <div class="bg-slate-900/90 border border-slate-800 rounded-xl p-4 flex flex-col flex-1 shadow-sm">
+          
+          <!-- View Tabs & Actions -->
+          <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+            <div class="flex items-center gap-1 bg-slate-950 p-1 rounded-lg border border-slate-800 text-xs">
+              <button id="tabTable" onclick="switchOutputTab('table')" class="px-3 py-1 rounded bg-indigo-600 text-white font-medium transition">Table View</button>
+              <button id="tabCsv" onclick="switchOutputTab('csv')" class="px-3 py-1 rounded text-slate-400 hover:text-white transition">CSV</button>
+              <button id="tabJson" onclick="switchOutputTab('json')" class="px-3 py-1 rounded text-slate-400 hover:text-white transition">JSON Array</button>
+              <button id="tabMd" onclick="switchOutputTab('markdown')" class="px-3 py-1 rounded text-slate-400 hover:text-white transition">Markdown</button>
+            </div>
+
+            <div class="flex items-center gap-2">
+              <button onclick="copyCurrentOutput()" class="text-xs px-2.5 py-1.5 rounded-md bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 flex items-center gap-1.5 transition active:scale-95">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/></svg>
+                <span id="copyBtnText">Copy Output</span>
+              </button>
+              <button onclick="downloadCurrentOutput()" class="text-xs px-2.5 py-1.5 rounded-md bg-indigo-600/20 hover:bg-indigo-600/30 border border-indigo-500/40 text-indigo-300 flex items-center gap-1.5 transition active:scale-95">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+                <span>Download</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Output Display Container -->
+          <div class="flex-1 min-h-[360px] relative mt-3 flex flex-col">
+            <!-- 1. Table View -->
+            <div id="viewTable" class="w-full flex-1 overflow-auto max-h-[500px] border border-slate-800/80 rounded-lg custom-scroll bg-slate-950/40">
+              <div id="emptyState" class="p-12 text-center text-slate-500 text-sm">
+                No transformed data yet. Paste your messy CSV or click <button onclick="loadSampleData()" class="text-indigo-400 underline font-medium">Load Sample Messy Data</button> then hit Clean.
+              </div>
+              <table id="resultTable" class="w-full text-left text-xs border-collapse hidden">
+                <thead id="resultThead" class="bg-slate-900 sticky top-0 border-b border-slate-800 text-slate-300 font-semibold"></thead>
+                <tbody id="resultTbody" class="divide-y divide-slate-800/60 font-mono text-slate-300"></tbody>
+              </table>
+            </div>
+
+            <!-- 2. Text/Code View for CSV, JSON, Markdown -->
+            <div id="viewCode" class="w-full flex-1 hidden flex-col">
+              <textarea id="codeOutput" readonly class="w-full flex-1 min-h-[460px] bg-slate-950 border border-slate-800 rounded-lg p-3 text-xs text-emerald-400 font-mono resize-none focus:outline-none custom-scroll"></textarea>
+            </div>
+          </div>
+
+          <div class="mt-3 flex items-center justify-between text-[11px] text-slate-500">
+            <span>100% Client-Side Engine • Zero Server Latency • Private & Secure</span>
+            <span id="activeDelimText">Delimiter: Auto</span>
+          </div>
+
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <!-- Paywall / Upgrade Modal -->
+  <div id="paywallModal" class="fixed inset-0 bg-slate-950/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-800 rounded-2xl max-w-md w-full p-6 shadow-2xl relative animate-in fade-in zoom-in-95 duration-150">
+      <button onclick="closePaywallModal()" class="absolute top-4 right-4 text-slate-400 hover:text-white text-lg font-bold p-1">&times;</button>
+      
+      <div class="text-center space-y-2 mb-6">
+        <div class="inline-flex p-3 rounded-full bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 mb-1">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"/></svg>
+        </div>
+        <h3 class="text-xl font-bold text-white">Upgrade to Unlimited Cleaning</h3>
+        <p class="text-xs text-slate-400">You've used your 1 free run. Pick an early-bird pass to unlock limitless intake transformations & bulk deduplication forever.</p>
+      </div>
+
+      <!-- Pricing Cards -->
+      <div class="space-y-3 mb-6">
+        <!-- Option 1: Lifetime -->
+        <a href="" class="block p-4 rounded-xl border-2 border-indigo-500 bg-indigo-950/30 hover:bg-indigo-950/50 transition relative group">
+          <div class="absolute -top-2.5 right-4 bg-indigo-600 text-[10px] font-bold text-white px-2 py-0.5 rounded-full uppercase tracking-wider">
+            Most Popular
+          </div>
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-bold text-white text-sm">$5 One-Time Access</div>
+              <div class="text-xs text-slate-400 mt-0.5">Lifetime Early Bird • Zero recurring bills</div>
+            </div>
+            <span class="text-indigo-400 font-bold text-sm group-hover:translate-x-0.5 transition">Select &rarr;</span>
+          </div>
+        </a>
+
+        <!-- Option 2: Pro Subscription -->
+        <a href="" class="block p-4 rounded-xl border border-slate-800 bg-slate-950/60 hover:bg-slate-800/40 transition group">
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="font-semibold text-white text-sm">$9 / Month Pro Unlimited</div>
+              <div class="text-xs text-slate-400 mt-0.5">Continuous updates & priority intake features</div>
+            </div>
+            <span class="text-slate-400 font-bold text-sm group-hover:translate-x-0.5 transition">Select &rarr;</span>
+          </div>
+        </a>
+      </div>
+
+      <!-- Promo / License Key Entry -->
+      <div class="border-t border-slate-800 pt-4">
+        <label class="block text-xs text-slate-400 mb-1.5 font-medium">Have an access code?</label>
+        <div class="flex gap-2">
+          <input id="licenseCodeInput" type="text" placeholder="Enter PRO5 or PRO20" class="flex-1 bg-slate-950 border border-slate-800 rounded-lg px-3 py-2 text-xs text-white uppercase tracking-wider focus:outline-none focus:border-indigo-500 font-mono" />
+          <button onclick="applyLicenseCode()" class="bg-slate-800 hover:bg-slate-700 text-xs font-semibold px-4 py-2 rounded-lg text-white border border-slate-700 transition">
+            Activate
+          </button>
+        </div>
+        <div id="licenseFeedback" class="text-[11px] mt-1.5 hidden"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Javascript Logic -->
+  <script>
+    // State Management
+    let runsRemaining = 1;
+    let isUnlocked = false;
+    let currentCleanedData = { headers: [], rows: [] };
+    let currentActiveTab = 'table';
+
+    const sampleMessyCsv = `Full Name,   Email Address  , Phone Number ,   Invoice Date , Amount Due , Status 
+Alice M. Walker , ALICE@EXample.COM , (555) 019-2834, 2026/03/15, $1,450.00 , Pending 
+ Alice M. Walker , alice@example.com , 555-019-2834, 2026-03-15, $1450.00, Pending 
+Bob Dylan ,   bob@folkstudio.io , +1 (555) 888-9999 , 03/18/2026 , $4,500.50 , Paid 
+  Charlie Parker  ,  cparker@jazz.org  ,  555.234.5678  ,  2026-02-28  ,  $850.00  ,  Paid 
+, , , , , 
+Bob Dylan , bob@folkstudio.io, +1 (555) 888-9999, 2026-03-18, 4500.50, Paid
+Dana White , dana@corp.com , 5554321000 , 2026-04-01 , $12,000.00 , In Review`;
+
+    // Initialization
+    window.addEventListener('DOMContentLoaded', () => {
+      initCredits();
+    });
+
+    function initCredits() {
+      const storedUnlocked = localStorage.getItem('app_unlocked');
+      if (storedUnlocked === 'true') {
+        isUnlocked = true;
+        updateCreditUI();
+        return;
+      }
+      const storedRuns = localStorage.getItem('app_runs_remaining');
+      if (storedRuns !== null) {
+        runsRemaining = parseInt(storedRuns, 10);
+        if (isNaN(runsRemaining)) runsRemaining = 1;
+      } else {
+        runsRemaining = 1;
+        localStorage.setItem('app_runs_remaining', '1');
+      }
+      updateCreditUI();
+    }
+
+    function updateCreditUI() {
+      const badge = document.getElementById('creditBadge');
+      const text = document.getElementById('creditText');
+      const upgradeBtn = document.getElementById('upgradeBtn');
+
+      if (isUnlocked) {
+        text.textContent = 'Pro: Unlimited';
+        text.className = 'font-semibold text-emerald-400';
+        badge.className = 'flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-950/40 border border-emerald-500/30 text-xs';
+        upgradeBtn.classList.add('hidden');
+      } else {
+        text.textContent = `Free Run: ${runsRemaining} left`;
+        if (runsRemaining <= 0) {
+          text.className = 'font-semibold text-rose-400';
+          badge.className = 'flex items-center gap-1.5 px-3 py-1 rounded-full bg-rose-950/40 border border-rose-500/30 text-xs';
+        } else {
+          text.className = 'font-semibold text-slate-300';
+        }
+      }
+    }
+
+    function openPaywallModal() {
+      document.getElementById('paywallModal').classList.remove('hidden');
+    }
+
+    function closePaywallModal() {
+      document.getElementById('paywallModal').classList.add('hidden');
+    }
+
+    function applyLicenseCode() {
+      const val = document.getElementById('licenseCodeInput').value.trim().toUpperCase();
+      const feedback = document.getElementById('licenseFeedback');
+      if (val === 'PRO5' || val === 'PRO20') {
+        isUnlocked = true;
+        localStorage.setItem('app_unlocked', 'true');
+        updateCreditUI();
+        feedback.className = 'text-[11px] mt-1.5 text-emerald-400 block font-medium';
+        feedback.textContent = 'Success! Unlimited Lifetime Pro activated.';
+        setTimeout(() => {
+          closePaywallModal();
+        }, 900);
+      } else {
+        feedback.className = 'text-[11px] mt-1.5 text-rose-400 block font-medium';
+        feedback.textContent = 'Invalid code. Use PRO5 or PRO20 for testing.';
+      }
+    }
+
+    function loadSampleData() {
+      document.getElementById('rawInput').value = sampleMessyCsv;
+      populateDedupeOptions(['Full Name', 'Email Address', 'Phone Number', 'Invoice Date', 'Amount Due', 'Status']);
+    }
+
+    // CSV / TSV Robust Parser
+    function detectDelimiter(text) {
+      const lines = text.split(/\r?\n/).filter(l => l.trim().length > 0);
+      if (lines.length === 0) return ',';
+      const firstFew = lines.slice(0, 5).join('\n');
+      const commaCount = (firstFew.match(/,/g) || []).length;
+      const tabCount = (firstFew.match(/\t/g) || []).length;
+      const semiCount = (firstFew.match(/;/g) || []).length;
+      const pipeCount = (firstFew.match(/\|/g) || []).length;
+
+      if (tabCount > commaCount && tabCount > semiCount) return '\t';
+      if (semiCount > commaCount && semiCount > pipeCount) return ';';
+      if (pipeCount > commaCount) return '|';
+      return ',';
+    }
+
+    function parseDelimited(text, delimiter) {
+      const rows = [];
+      let currentRow = [];
+      let currentField = '';
+      let inQuotes = false;
+      let i = 0;
+
+      while (i < text.length) {
+        const char = text[i];
+        const nextChar = text[i + 1];
+
+        if (char === '"') {
+          if (inQuotes && nextChar === '"') {
+            currentField += '"';
+            i += 2;
+            continue;
+          } else {
+            inQuotes = !inQuotes;
+            i++;
+            continue;
+          }
+        }
+
+        if (!inQuotes && char === delimiter) {
+          currentRow.push(currentField);
+          currentField = '';
+          i++;
+          continue;
+        }
+
+        if (!inQuotes && (char === '\r' || char === '\n')) {
+          if (char === '\r' && nextChar === '\n') i++;
+          currentRow.push(currentField);
+          currentField = '';
+          rows.push(currentRow);
+          currentRow = [];
+          i++;
+          continue;
+        }
+
+        currentField += char;
+        i++;
+      }
+
+      if (currentField.length > 0 || currentRow.length > 0) {
+        currentRow.push(currentField);
+        rows.push(currentRow);
+      }
+      return rows;
+    }
+
+    function populateDedupeOptions(headers) {
+      const select = document.getElementById('dedupeKeySelect');
+      const currentVal = select.value;
+      select.innerHTML = '<option value="__ALL__">All Columns Combined</option>';
+      headers.forEach(h => {
+        const opt = document.createElement('option');
+        opt.value = h;
+        opt.textContent = `Column: ${h}`;
+        select.appendChild(opt);
+      });
+      if (headers.includes(currentVal)) {
+        select.value = currentVal;
+      }
+    }
+
+    function transformHeader(header, mode) {
+      const clean = header.trim();
+      if (mode === 'snake_case') {
+        return clean.toLowerCase().replace(/[^a-zA-Z0-9]+/g, '_').replace(/^_+|_+$/g, '');
+      } else if (mode === 'camelCase') {
+        return clean
+          .toLowerCase()
+          .replace(/[^a-zA-Z0-9]+(.)/g, (_, chr) => chr.toUpperCase())
+          .replace(/[^a-zA-Z0-9]/g, '');
+      } else if (mode === 'kebab-case') {
+        return clean.toLowerCase().replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+      } else if (mode === 'Title Case') {
+        return clean.replace(/\w\S*/g, (txt) => txt.charAt(0).toUpperCase() + txt.substr(1).toLowerCase());
+      }
+      return clean;
+    }
+
+    // Main Execution Logic
+    function executeSanitization() {
+      // Check credits
+      if (!isUnlocked && runsRemaining <= 0) {
+        openPaywallModal();
+        return;
+      }
+
+      const raw = document.getElementById('rawInput').value;
+      if (!raw.trim()) {
+        alert('Please paste some CSV or delimited text first.');
+        return;
+      }
+
+      const delim = detectDelimiter(raw);
+      document.getElementById('activeDelimText').textContent = `Delimiter: ${delim === '\t' ? 'TAB' : delim === ';' ? 'SEMICOLON' : delim === '|' ? 'PIPE' : 'COMMA'}`;
+
+      const rawParsed = parseDelimited(raw, delim);
+      if (rawParsed.length === 0) {
+        alert('Could not parse any rows from input.');
+        return;
+      }
+
+      const ruleTrim = document.getElementById('ruleTrim').checked;
+      const ruleDedupe = document.getElementById('ruleDedupe').checked;
+      const ruleDropEmpty = document.getElementById('ruleDropEmpty').checked;
+      const ruleCleanCurrency = document.getElementById('ruleCleanCurrency').checked;
+      const ruleNormalizeEmail = document.getElementById('ruleNormalizeEmail').checked;
+      const ruleStandardizeDates = document.getElementById('ruleStandardizeDates').checked;
+      const headerMode = document.getElementById('headerTransform').value;
+      const dedupeKey = document.getElementById('dedupeKeySelect').value;
+
+      let rawHeaders = rawParsed[0].map(h => ruleTrim ? h.trim() : h);
+      let bodyRows = rawParsed.slice(1);
+
+      let totalRawRows = bodyRows.length;
+      let sanitizedCellsCount = 0;
+      let dupesPurged = 0;
+
+      // Filter empty lines
+      if (ruleDropEmpty) {
+        bodyRows = bodyRows.filter(row => {
+          const hasVal = row.some(cell => cell.trim().length > 0);
+          return hasVal;
+        });
+      }
+
+      // Cell sanitization
+      const transformedRows = bodyRows.map(row => {
+        return row.map((cell, colIndex) => {
+          let val = cell;
+          let originalVal = val;
+          
+          if (ruleTrim) {
+            val = val.trim();
+          }
+
+          // Email normalization
+          if (ruleNormalizeEmail && /^[\w-\.]+@([\w-]+\.)+[\w-]{2,4}$/i.test(val)) {
+            val = val.toLowerCase();
+          }
+
+          // Currency and number clean: e.g. $1,450.00 -> 1450.00
+          if (ruleCleanCurrency && /^\s*\$\s*\d+(?:,\d{3})*(?:\.\d+)?\s*$/.test(val)) {
+            val = val.replace(/\$|,/g, '').trim();
+          }
+
+          // ISO Date Standardization (e.g., 2026/03/15 or 03/18/2026 -> 2026-03-18)
+          if (ruleStandardizeDates) {
+            // YYYY/MM/DD or YYYY.MM.DD
+            if (/^\d{4}[\/\.]\d{1,2}[\/\.]\d{1,2}$/.test(val)) {
+              const parts = val.split(/[\/\.]/);
+              val = `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+            } else if (/^\d{1,2}[\/\-]\d{1,2}[\/\-]\d{4}$/.test(val)) {
+              // MM/DD/YYYY
+              const parts = val.split(/[\/\-]/);
+              val = `${parts[2]}-${parts[0].padStart(2, '0')}-${parts[1].padStart(2, '0')}`;
+            }
+          }
+
+          if (val !== originalVal) {
+            sanitizedCellsCount++;
+          }
+          return val;
+        });
+      });
+
+      // Deduplication
+      let finalRows = [];
+      if (ruleDedupe) {
+        const seen = new Set();
+        const dedupeColIdx = rawHeaders.indexOf(dedupeKey);
+
+        transformedRows.forEach(row => {
+          let key;
+          if (dedupeColIdx !== -1 && dedupeKey !== '__ALL__') {
+            key = (row[dedupeColIdx] || '').toLowerCase().trim();
+          } else {
+            key = row.map(c => (c || '').toLowerCase().trim()).join('||');
+          }
+
+          if (seen.has(key)) {
+            dupesPurged++;
+          } else {
+            seen.add(key);
+            finalRows.push(row);
+          }
+        });
+      } else {
+        finalRows = transformedRows;
+      }
+
+      // Headers transformation
+      const cleanHeaders = rawHeaders.map(h => transformHeader(h, headerMode));
+      populateDedupeOptions(cleanHeaders);
+
+      // Save to state
+      currentCleanedData = {
+        headers: cleanHeaders,
+        rows: finalRows
+      };
+
+      // Update stats
+      document.getElementById('statRawRows').textContent = totalRawRows;
+      document.getElementById('statDupes').textContent = dupesPurged;
+      document.getElementById('statCells').textContent = sanitizedCellsCount;
+      document.getElementById('statCleanRows').textContent = finalRows.length;
+
+      // Render result views
+      renderOutputs();
+
+      // Deduct Credit if not unlocked
+      if (!isUnlocked) {
+        runsRemaining--;
+        localStorage.setItem('app_runs_remaining', runsRemaining.toString());
+        updateCreditUI();
+      }
+    }
+
+    // Render Views
+    function renderOutputs() {
+      const { headers, rows } = currentCleanedData;
+      const emptyState = document.getElementById('emptyState');
+      const resultTable = document.getElementById('resultTable');
+      const thead = document.getElementById('resultThead');
+      const tbody = document.getElementById('resultTbody');
+
+      if (headers.length === 0 || rows.length === 0) {
+        emptyState.classList.remove('hidden');
+        resultTable.classList.add('hidden');
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+      resultTable.classList.remove('hidden');
+
+      // Build Table
+      thead.innerHTML = `<tr>${headers.map(h => `<th class="p-2.5 font-mono text-slate-300 font-semibold border-b border-slate-800 whitespace-nowrap">${escapeHtml(h)}</th>`).join('')}</tr>`;
+      
+      tbody.innerHTML = rows.slice(0, 100).map((r, idx) => {
+        const cols = headers.map((_, i) => `<td class="p-2.5 whitespace-nowrap text-slate-300 border-b border-slate-800/40">${escapeHtml(r[i] || '')}</td>`).join('');
+        return `<tr class="hover:bg-slate-800/30 transition">${cols}</tr>`;
+      }).join('');
+
+      if (rows.length > 100) {
+        tbody.innerHTML += `<tr><td colspan="${headers.length}" class="p-2 text-center text-slate-500 italic">Showing first 100 of ${rows.length} rows in visual table. Full dataset available in CSV/JSON exports.</td></tr>`;
+      }
+
+      updateCodeViewContent();
+    }
+
+    function updateCodeViewContent() {
+      const { headers, rows } = currentCleanedData;
+      const codeArea = document.getElementById('codeOutput');
+
+      if (currentActiveTab === 'csv') {
+        const csvRows = [headers.join(',')];
+        rows.forEach(r => {
+          const escaped = r.map(cell => {
+            if (cell.includes(',') || cell.includes('"') || cell.includes('\n')) {
+              return `"${cell.replace(/"/g, '""')}"`;
+            }
+            return cell;
+          });
+          csvRows.push(escaped.join(','));
+        });
+        codeArea.value = csvRows.join('\n');
+      } else if (currentActiveTab === 'json') {
+        const jsonArray = rows.map(r => {
+          const obj = {};
+          headers.forEach((h, i) => {
+            obj[h] = r[i] !== undefined ? r[i] : null;
+          });
+          return obj;
+        });
+        codeArea.value = JSON.stringify(jsonArray, null, 2);
+      } else if (currentActiveTab === 'markdown') {
+        let md = `| ${headers.join(' | ')} |\n`;
+        md += `| ${headers.map(() => '---').join(' | ')} |\n`;
+        rows.forEach(r => {
+          md += `| ${headers.map((_, i) => (r[i] || '').replace(/\|/g, '\\|')).join(' | ')} |\n`;
+        });
+        codeArea.value = md;
+      }
+    }
+
+    function switchOutputTab(tab) {
+      currentActiveTab = tab;
+      const tabs = ['tabTable', 'tabCsv', 'tabJson', 'tabMd'];
+      tabs.forEach(t => {
+        const btn = document.getElementById(t);
+        btn.className = 'px-3 py-1 rounded text-slate-400 hover:text-white transition';
+      });
+
+      const viewTable = document.getElementById('viewTable');
+      const viewCode = document.getElementById('viewCode');
+
+      if (tab === 'table') {
+        document.getElementById('tabTable').className = 'px-3 py-1 rounded bg-indigo-600 text-white font-medium transition';
+        viewTable.classList.remove('hidden');
+        viewCode.classList.add('hidden');
+      } else {
+        if (tab === 'csv') document.getElementById('tabCsv').className = 'px-3 py-1 rounded bg-indigo-600 text-white font-medium transition';
+        if (tab === 'json') document.getElementById('tabJson').className = 'px-3 py-1 rounded bg-indigo-600 text-white font-medium transition';
+        if (tab === 'markdown') document.getElementById('tabMd').className = 'px-3 py-1 rounded bg-indigo-600 text-white font-medium transition';
+        viewTable.classList.add('hidden');
+        viewCode.classList.remove('hidden');
+        updateCodeViewContent();
+      }
+    }
+
+    function copyCurrentOutput() {
+      const { headers, rows } = currentCleanedData;
+      if (headers.length === 0) {
+        alert('No cleaned data to copy.');
+        return;
+      }
+
+      let textToCopy = '';
+      if (currentActiveTab === 'table' || currentActiveTab === 'csv') {
+        const csvRows = [headers.join(',')];
+        rows.forEach(r => csvRows.push(r.map(c => c.includes(',') ? `"${c.replace(/"/g, '""')}"` : c).join(',')));
+        textToCopy = csvRows.join('\n');
+      } else {
+        textToCopy = document.getElementById('codeOutput').value;
+      }
+
+      navigator.clipboard.writeText(textToCopy).then(() => {
+        const btnText = document.getElementById('copyBtnText');
+        btnText.textContent = 'Copied!';
+        setTimeout(() => { btnText.textContent = 'Copy Output'; }, 1500);
+      });
+    }
+
+    function downloadCurrentOutput() {
+      const { headers, rows } = currentCleanedData;
+      if (headers.length === 0) {
+        alert('No data to download.');
+        return;
+      }
+
+      let content = '';
+      let mimeType = 'text/plain';
+      let filename = 'datascrub_cleaned.txt';
+
+      if (currentActiveTab === 'json') {
+        content = document.getElementById('codeOutput').value;
+        mimeType = 'application/json';
+        filename = 'datascrub_payload.json';
+      } else if (currentActiveTab === 'markdown') {
+        content = document.getElementById('codeOutput').value;
+        mimeType = 'text/markdown';
+        filename = 'datascrub_table.md';
+      } else {
+        const csvRows = [headers.join(',')];
+        rows.forEach(r => csvRows.push(r.map(c => c.includes(',') ? `"${c.replace(/"/g, '""')}"` : c).join(',')));
+        content = csvRows.join('\n');
+        mimeType = 'text/csv';
+        filename = 'datascrub_cleaned.csv';
+      }
+
+      const blob = new Blob([content], { type: `${mimeType};charset=utf-8;` });
+      const link = document.createElement('a');
+      const url = URL.createObjectURL(blob);
+      link.setAttribute('href', url);
+      link.setAttribute('download', filename);
+      link.style.visibility = 'hidden';
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+  </script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "app_slug": "datascrub-csv-intake-cleaner",
+  "title": "DataScrub: Messy CSV, TSV & Intake Data Sanitizer",
+  "target_pain": "Freelancers, founders, and automation builders waste countless hours manually cleaning broken CSVs, inconsistent lead lists, and intake dumps with mixed delimiters, trailing spaces, and duplicate rows.",
+  "key_features": [
+    "Automatic delimiter detection (Comma, Tab, Semicolon, Pipe)",
+    "Intelligent column deduplication (by custom key or full row hash)",
+    "Header normalizer (snake_case, camelCase, Title Case, lowercase)",
+    "Cell sanitization: trims whitespaces, cleans phone numbers, normalizes dates to ISO-8601, strips currency symbols",
+    "Empty row stripping & customizable missing value replacements",
+    "Instant real exports to Clean CSV, JSON array, Markdown Table, or TSV with live clipboard copy and file download"
+  ],
+  "category": "Developer & Productivity Tools",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
