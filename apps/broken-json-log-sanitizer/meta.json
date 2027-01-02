@@ -1,0 +1,17 @@
+{
+  "app_slug": "broken-json-log-sanitizer",
+  "title": "Broken JSON & Dirty Log Data Rescuer",
+  "target_pain": "Developers wasting hours manually fixing malformed JSON from stacktraces, Python dict syntax dumps, unquoted keys, trailing commas, and converting dirty server logs to clean tabular CSV/JSON.",
+  "key_features": [
+    "Deep Regex-powered parser fixes unquoted keys, trailing commas, single quotes, and Python dict primitives (None, True, False)",
+    "Auto-extracts buried JSON blobs from messy server log prefixes, timestamps, and stacktraces",
+    "Instant flattening to normalized, downloadable CSV/TSV table or formatted/minified JSON",
+    "100% client-side privacy-first processing with zero network latency",
+    "One-click copy and instant file download"
+  ],
+  "category": "Developer Tools & Data Engineering",
+  "pricing_options": [
+    "$5 One-Time (Lifetime Access - Early Bird)",
+    "$9/month (Pro Unlimited)"
+  ]
+}
